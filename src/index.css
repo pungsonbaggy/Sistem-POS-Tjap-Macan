@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #FAF5EA;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F4ECE0;
+  --text-primary: #1C1512;
+  --text-secondary: #68594E;
+  --text-muted: #9B8B7E;
+  --brand-crimson: #C81D1D;
+  --brand-crimson-hover: #A61414;
+  --brand-amber: #B47427;
+  --brand-emerald: #198754;
+  --border-soft: rgba(120, 90, 60, 0.14);
+  --border-strong: rgba(120, 90, 60, 0.24);
+  --grid-line: rgba(164, 130, 88, 0.085);
+}
+
+@layer base {
+  html,
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, .font-display {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  .font-heritage {
+    font-family: 'Fraunces', Georgia, serif;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle SaaS graph-paper grid inspired by reference UI + warm Tjap Macan tone */
+.bg-tjap-grid {
+  background-color: var(--bg-canvas);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Leopard spot subtle corner pattern for brand flair */
+.bg-leopard-dots {
+  background-image:
+    radial-gradient(circle at 20% 25%, rgba(180, 116, 39, 0.14) 2px, transparent 3px),
+    radial-gradient(circle at 65% 60%, rgba(28, 21, 18, 0.09) 3px, transparent 4px),
+    radial-gradient(circle at 82% 20%, rgba(180, 116, 39, 0.1) 2px, transparent 3px);
+  background-size: 28px 28px;
+}
+
+/* Smooth shimmer skeleton wave */
+@keyframes shimmerSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: #EFE6D6;
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+  animation: shimmerSlide 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 90, 60, 0.2);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 90, 60, 0.35);
+}
+
+/* Thermal receipt printing rules */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  #thermal-receipt-print,
+  #thermal-receipt-print * {
+    visibility: visible !important;
+  }
+
+  #thermal-receipt-print {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: var(--receipt-width, 58mm) !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
