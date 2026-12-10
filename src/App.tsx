@@ -3,8 +3,10 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   CheckCircle2,
   Coffee,
+  Globe,
   Home,
   LayoutDashboard,
+  Lock,
   Receipt,
   Settings,
   ShoppingBag,
@@ -25,6 +27,7 @@ import {
   saveSnapshot,
 } from './lib/storage';
 import { BrandBadge, TigerEmblem } from './components/TigerEmblem';
+import tjapMacanLogo from './assets/tjap-macan-logo.jpg';
 import { TabSkeleton } from './components/Skeletons';
 import { ReceiptModal } from './components/ReceiptModal';
 import { WelcomeHero } from './pages/WelcomeHero';
@@ -33,6 +36,7 @@ import { PosCashier } from './pages/PosCashier';
 import { MenuManager } from './pages/MenuManager';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { PublicMenuDisplay } from './pages/PublicMenuDisplay';
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'home', label: 'Beranda', icon: Home },
@@ -40,17 +44,30 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ 
   { id: 'pos', label: 'Mesin Kasir', icon: ShoppingBag },
   { id: 'menu', label: 'Kelola Menu', icon: Coffee },
   { id: 'reports', label: 'Laporan', icon: Receipt },
+  { id: 'ig-display', label: 'Katalog IG', icon: Globe },
   { id: 'settings', label: 'Pengaturan', icon: Settings },
 ];
 
+function isPublicKatalogUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('view') === 'katalog' || window.location.hash === '#katalog';
+}
+
 export function App() {
   const [snapshot, setSnapshot] = useState<PosDatabaseSnapshot | null>(null);
+  const [standalonePublic, setStandalonePublic] = useState<boolean>(() => isPublicKatalogUrl());
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [tabLoading, setTabLoading] = useState(false);
   const [receiptTarget, setReceiptTarget] = useState<{ tx: Transaction; justPaid: boolean } | null>(
     null
   );
   const [toast, setToast] = useState<string | null>(null);
+
+  // Optional Cashier PIN Gate
+  const [pinUnlocked, setPinUnlocked] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -207,10 +224,105 @@ export function App() {
     showToast('Data demo berhasil direset');
   };
 
+  // Standalone Public Display Mode (?view=katalog) for Instagram Bio Link
+  if (standalonePublic) {
+    return (
+      <div className="min-h-screen bg-tjap-grid text-[#1A1412]">
+        <main className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-8">
+          {!snapshot ? (
+            <TabSkeleton tab="menu" />
+          ) : (
+            <PublicMenuDisplay
+              categories={snapshot.categories}
+              menus={snapshot.menus}
+              settings={snapshot.settings}
+              isStandalonePublic
+            />
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  // Optional Cashier PIN Gate when enabled in Settings
+  const needsPin =
+    Boolean(snapshot?.settings.cashierPinEnabled) &&
+    Boolean(snapshot?.settings.cashierPin) &&
+    !pinUnlocked;
+
+  if (snapshot && needsPin) {
+    const handleUnlock = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (pinInput === snapshot.settings.cashierPin) {
+        setPinUnlocked(true);
+        setPinError(false);
+        setPinInput('');
+      } else {
+        setPinError(true);
+      }
+    };
+
+    return (
+      <div className="min-h-screen bg-tjap-grid flex items-center justify-center p-4">
+        <motion.form
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          onSubmit={handleUnlock}
+          className="w-full max-w-sm overflow-hidden rounded-3xl border border-[#785A3C]/20 bg-white shadow-2xl"
+        >
+          <div className="h-3 bg-leopard-motif border-b border-[#785A3C]/14" />
+          <div className="p-6 text-center space-y-4">
+            <img
+              src={tjapMacanLogo}
+              alt="Logo Tjap Macan"
+              className="mx-auto h-20 w-20 rounded-2xl object-cover border border-[#C81D1D]/30 shadow-xs"
+            />
+            <div>
+              <h1 className="text-lg font-extrabold text-[#1A1412]">Mode Kasir Terkunci</h1>
+              <p className="text-xs text-[#68594E] mt-1">
+                Masukkan PIN kasir untuk membuka mesin kasir &amp; laporan omzet.
+              </p>
+            </div>
+            <input
+              type="password"
+              inputMode="numeric"
+              value={pinInput}
+              onChange={(e) => {
+                setPinInput(e.target.value);
+                setPinError(false);
+              }}
+              placeholder="••••"
+              autoFocus
+              className="w-full rounded-2xl border border-[#785A3C]/22 bg-[#FAF5EA] px-4 py-3 text-center font-num text-xl font-extrabold tracking-[0.4em] focus:border-[#C81D1D] focus:outline-none"
+            />
+            {pinError && (
+              <p className="text-xs font-bold text-[#C81D1D]">PIN salah, coba lagi.</p>
+            )}
+            <button
+              type="submit"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#C81D1D] py-3 text-xs font-bold text-white shadow-sm hover:bg-[#A61414]"
+            >
+              <Lock className="h-4 w-4" />
+              <span>Buka Kasir</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setStandalonePublic(true)}
+              className="text-xs font-semibold text-[#68594E] hover:text-[#1A1412] underline"
+            >
+              Buka Tampilan Katalog IG (Tanpa PIN)
+            </button>
+          </div>
+        </motion.form>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-tjap-grid text-[#1C1512] flex flex-col lg:flex-row">
-      {/* Left Sidebar (Desktop & iPad Landscape) inspired by Reference 1 */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-[#785A3C]/14 bg-white/88 backdrop-blur-md">
+    <div className="min-h-screen bg-tjap-grid text-[#1A1412] flex flex-col lg:flex-row">
+      {/* Left Sidebar (Desktop & iPad Landscape) */}
+      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-[#785A3C]/14 bg-white/90 backdrop-blur-md">
+        <div className="h-2.5 w-full bg-leopard-motif border-b border-[#785A3C]/12" />
         <div className="p-5 border-b border-[#785A3C]/10">
           <BrandBadge />
         </div>
@@ -225,7 +337,7 @@ export function App() {
                 type="button"
                 onClick={() => navigateTo(item.id)}
                 className={`relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold transition ${
-                  active ? 'text-[#1C1512]' : 'text-[#68594E] hover:text-[#1C1512] hover:bg-[#FAF5EA]/70'
+                  active ? 'text-[#1A1412]' : 'text-[#68594E] hover:text-[#1A1412] hover:bg-[#FAF5EA]/70'
                 }`}
               >
                 {active && (
@@ -248,13 +360,13 @@ export function App() {
           })}
         </nav>
 
-        {/* Sidebar Tiger Footer Card */}
+        {/* Sidebar Tiger Footer Card with subtle leopard motif */}
         <div className="p-4">
-          <div className="rounded-2xl border border-[#785A3C]/15 bg-gradient-to-br from-[#FAF4E6] to-white p-3.5 space-y-2 bg-leopard-dots">
-            <div className="flex items-center gap-2">
-              <TigerEmblem size={28} />
-              <div>
-                <p className="text-xs font-extrabold text-[#1C1512]">Kafe Tjap Macan</p>
+          <div className="rounded-2xl border border-[#785A3C]/15 bg-leopard-subtle p-3.5 space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              <TigerEmblem size={32} />
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-[#1A1412] truncate">Kafe Tjap Macan</p>
                 <p className="text-[10px] font-semibold text-emerald-700 flex items-center gap-1">
                   <Sparkles className="h-2.5 w-2.5" /> Offline &amp; iPad Ready
                 </p>
@@ -263,7 +375,7 @@ export function App() {
             <button
               type="button"
               onClick={() => navigateTo('pos')}
-              className="w-full rounded-full bg-[#1C1512] py-2 text-[11px] font-bold text-white transition hover:bg-[#C81D1D]"
+              className="w-full rounded-full bg-[#1A1412] py-2 text-[11px] font-bold text-white transition hover:bg-[#C81D1D]"
             >
               Buka Kasir Cepat
             </button>
@@ -274,16 +386,26 @@ export function App() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Mobile/Tablet Bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#785A3C]/12 bg-white/85 px-4 py-3 backdrop-blur-md lg:hidden">
-          <BrandBadge />
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigateTo('pos')}
-              className="rounded-full bg-[#C81D1D] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs"
-            >
-              Kasir
-            </button>
+        <header className="sticky top-0 z-30 border-b border-[#785A3C]/12 bg-white/90 backdrop-blur-md lg:hidden">
+          <div className="h-1.5 w-full bg-leopard-motif" />
+          <div className="flex items-center justify-between px-4 py-2.5">
+            <BrandBadge />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigateTo('ig-display')}
+                className="rounded-full border border-[#785A3C]/20 bg-[#FAF5EA] px-3 py-1.5 text-xs font-bold text-[#1A1412]"
+              >
+                Link IG
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('pos')}
+                className="rounded-full bg-[#C81D1D] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs"
+              >
+                Kasir
+              </button>
+            </div>
           </div>
         </header>
 
@@ -352,6 +474,14 @@ export function App() {
                   />
                 )}
 
+                {activeTab === 'ig-display' && (
+                  <PublicMenuDisplay
+                    categories={snapshot.categories}
+                    menus={snapshot.menus}
+                    settings={snapshot.settings}
+                  />
+                )}
+
                 {activeTab === 'settings' && (
                   <SettingsPage
                     settings={snapshot.settings}
@@ -371,7 +501,7 @@ export function App() {
       {/* Bottom Mobile/iPad Portrait Navigation */}
       <nav
         aria-label="Navigasi bawah"
-        className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-[#785A3C]/14 bg-white/92 px-2 py-1.5 backdrop-blur-md lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-[#785A3C]/14 bg-white/95 px-1 py-1.5 backdrop-blur-md lg:hidden overflow-x-auto"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -381,7 +511,7 @@ export function App() {
               key={item.id}
               type="button"
               onClick={() => navigateTo(item.id)}
-              className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-bold transition ${
+              className={`flex shrink-0 flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-bold transition ${
                 active ? 'text-[#C81D1D]' : 'text-[#68594E]'
               }`}
             >
@@ -409,7 +539,7 @@ export function App() {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.95 }}
-            className="fixed bottom-20 lg:bottom-6 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-[#1C1512] px-4 py-2.5 text-xs font-bold text-white shadow-xl"
+            className="fixed bottom-20 lg:bottom-6 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-[#1A1412] px-4 py-2.5 text-xs font-bold text-white shadow-xl"
           >
             <CheckCircle2 className="h-4 w-4 text-emerald-400" />
             <span>{toast}</span>

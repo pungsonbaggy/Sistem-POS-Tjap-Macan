@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Sparkles } from 'lucide-react';
-import { TigerEmblem } from './TigerEmblem';
+import { RotateCw } from 'lucide-react';
+import tjapMacanLogo from '../assets/tjap-macan-logo.jpg';
 
 interface MacanThreeSceneProps {
   variant?: 'hero' | 'compact';
@@ -20,11 +20,15 @@ function checkWebGLSupport(): boolean {
   }
 }
 
+/**
+ * Interactive 3D Tjap Macan Showcase built directly from the original logo artwork:
+ * an upright sculpted 3D heritage badge with smooth pointer parallax & click-to-spin.
+ */
 export function MacanThreeScene({ variant = 'hero', className = '' }: MacanThreeSceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglFailed, setWebglFailed] = useState(() => !checkWebGLSupport());
-  const [pulseCount, setPulseCount] = useState(0);
-  const boostRef = useRef(0);
+  const spinTargetRef = useRef(0);
+  const spinCurrentRef = useRef(0);
 
   useEffect(() => {
     if (webglFailed) return;
@@ -39,8 +43,8 @@ export function MacanThreeScene({ variant = 'hero', className = '' }: MacanThree
       const height = container.clientHeight || 260;
 
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
-      camera.position.set(0, 0.15, variant === 'hero' ? 5.6 : 5.1);
+      const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+      camera.position.set(0, 0, variant === 'hero' ? 4.85 : 4.55);
 
       renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -53,148 +57,90 @@ export function MacanThreeScene({ variant = 'hero', className = '' }: MacanThree
       container.innerHTML = '';
       container.appendChild(renderer.domElement);
 
-      // Lighting: warm espresso studio lights + crimson rim
-      const ambientLight = new THREE.AmbientLight(0xfff4e0, 1.35);
+      // Clean warm studio lighting so logo colors stay faithful
+      const ambientLight = new THREE.AmbientLight(0xffffff, 2.2);
       scene.add(ambientLight);
 
-      const keyLight = new THREE.DirectionalLight(0xfff9ee, 1.8);
-      keyLight.position.set(3.5, 4.5, 5);
+      const keyLight = new THREE.DirectionalLight(0xfff7e6, 0.9);
+      keyLight.position.set(2.5, 3.5, 5);
       scene.add(keyLight);
 
-      const crimsonRim = new THREE.PointLight(0xc81d1d, 2.2, 14);
-      crimsonRim.position.set(-3.2, -1.5, 3);
-      scene.add(crimsonRim);
+      const rimLight = new THREE.PointLight(0xc81d1d, 1.1, 10);
+      rimLight.position.set(-2.5, 1.8, 3);
+      scene.add(rimLight);
 
-      const goldRim = new THREE.PointLight(0xd99b42, 1.8, 14);
-      goldRim.position.set(3.2, 2.2, 2.5);
-      scene.add(goldRim);
+      // Sculpted 3D Logo Badge Group (strictly upright original logo)
+      const badgeGroup = new THREE.Group();
+      scene.add(badgeGroup);
 
-      // Central Heritage Tjap Macan Medallion Group
-      const medallionGroup = new THREE.Group();
-      scene.add(medallionGroup);
-
-      // Load uploaded logo as medallion texture
       const textureLoader = new THREE.TextureLoader();
-      const logoTexture = textureLoader.load('./tjap-macan-logo.jpg');
+      const logoTexture = textureLoader.load(tjapMacanLogo);
       logoTexture.colorSpace = THREE.SRGBColorSpace;
+      logoTexture.anisotropy = 8;
 
-      const coinGeo = new THREE.CylinderGeometry(1.36, 1.36, 0.15, 64);
-      coinGeo.rotateX(Math.PI / 2);
+      const radius = variant === 'hero' ? 1.38 : 1.24;
+      const depth = 0.14;
 
-      const rimMat = new THREE.MeshStandardMaterial({
-        color: 0xc88a36,
-        metalness: 0.65,
-        roughness: 0.28,
+      // Warm espresso/gold beveled coin body
+      const bodyGeo = new THREE.CylinderGeometry(radius, radius, depth, 72);
+      bodyGeo.rotateX(Math.PI / 2);
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x2c1d14,
+        metalness: 0.45,
+        roughness: 0.35,
       });
+      const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+      badgeGroup.add(bodyMesh);
 
-      const medallionRim = new THREE.Mesh(coinGeo, rimMat);
-      medallionGroup.add(medallionRim);
-
-      const faceGeo = new THREE.CircleGeometry(1.31, 64);
+      // Upright front & back faces with the exact original Tjap Macan logo
+      const faceGeo = new THREE.CircleGeometry(radius - 0.035, 72);
       const faceMat = new THREE.MeshStandardMaterial({
         map: logoTexture,
-        roughness: 0.35,
-        metalness: 0.06,
+        roughness: 0.45,
+        metalness: 0.02,
       });
 
       const frontFace = new THREE.Mesh(faceGeo, faceMat);
-      frontFace.position.z = 0.078;
-      medallionGroup.add(frontFace);
+      frontFace.position.z = depth / 2 + 0.002;
+      badgeGroup.add(frontFace);
 
       const backFace = new THREE.Mesh(faceGeo, faceMat);
-      backFace.position.z = -0.078;
+      backFace.position.z = -(depth / 2 + 0.002);
       backFace.rotation.y = Math.PI;
-      medallionGroup.add(backFace);
+      badgeGroup.add(backFace);
 
-      // Outer crimson stamp ring
-      const outerRingGeo = new THREE.TorusGeometry(1.52, 0.045, 20, 80);
-      const outerRingMat = new THREE.MeshStandardMaterial({
+      // Crisp Tjap Macan Crimson outer seal ring
+      const crimsonRingGeo = new THREE.TorusGeometry(radius + 0.03, 0.024, 24, 96);
+      const crimsonRingMat = new THREE.MeshStandardMaterial({
         color: 0xc81d1d,
-        metalness: 0.35,
-        roughness: 0.3,
-      });
-      const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
-      medallionGroup.add(outerRing);
-
-      // Tilted golden orbit ring
-      const orbitRingGeo = new THREE.TorusGeometry(1.92, 0.022, 16, 90);
-      const orbitRingMat = new THREE.MeshStandardMaterial({
-        color: 0xb47427,
-        metalness: 0.72,
-        roughness: 0.25,
-        transparent: true,
-        opacity: 0.78,
-      });
-      const orbitRing = new THREE.Mesh(orbitRingGeo, orbitRingMat);
-      orbitRing.rotation.x = Math.PI * 0.34;
-      orbitRing.rotation.y = Math.PI * 0.14;
-      medallionGroup.add(orbitRing);
-
-      // Floating 3D coffee beans / heritage tokens around the medallion
-      const beanGroup = new THREE.Group();
-      scene.add(beanGroup);
-
-      const beanGeo = new THREE.SphereGeometry(0.14, 20, 16);
-      beanGeo.scale(0.82, 1.35, 0.68);
-      const beanMat = new THREE.MeshStandardMaterial({
-        color: 0x3b2316,
-        roughness: 0.45,
+        roughness: 0.32,
         metalness: 0.18,
       });
-      const accentBeadMat = new THREE.MeshStandardMaterial({
-        color: 0xc81d1d,
-        roughness: 0.3,
-        metalness: 0.35,
-      });
+      const crimsonRing = new THREE.Mesh(crimsonRingGeo, crimsonRingMat);
+      badgeGroup.add(crimsonRing);
 
-      const orbitNodes: Array<{
-        mesh: THREE.Mesh;
-        radius: number;
-        speed: number;
-        phase: number;
-        yAmp: number;
-      }> = [];
-
-      const nodeCount = variant === 'hero' ? 12 : 8;
-      for (let i = 0; i < nodeCount; i++) {
-        const isCrimson = i % 4 === 0;
-        const mesh = new THREE.Mesh(beanGeo, isCrimson ? accentBeadMat : beanMat);
-        const angle = (i / nodeCount) * Math.PI * 2;
-        const radius = 2.05 + (i % 3) * 0.28;
-        mesh.position.set(Math.cos(angle) * radius, Math.sin(angle) * 0.7, Math.sin(angle) * radius);
-        mesh.rotation.set(i * 0.6, i * 0.8, i * 0.3);
-        const s = isCrimson ? 0.72 : 0.9 + (i % 3) * 0.14;
-        mesh.scale.setScalar(s);
-        beanGroup.add(mesh);
-        orbitNodes.push({
-          mesh,
-          radius,
-          speed: 0.35 + (i % 3) * 0.12,
-          phase: angle,
-          yAmp: 0.35 + (i % 2) * 0.25,
-        });
-      }
-
-      // Soft floating spice/gold particles
-      const particleCount = variant === 'hero' ? 90 : 50;
+      // Subtle warm gold floating accent specks (minimal & clean)
+      const particleCount = variant === 'hero' ? 36 : 22;
       const positions = new Float32Array(particleCount * 3);
       for (let i = 0; i < particleCount; i++) {
-        positions[i * 3] = (Math.random() - 0.5) * 7.5;
-        positions[i * 3 + 1] = (Math.random() - 0.5) * 4.5;
-        positions[i * 3 + 2] = (Math.random() - 0.5) * 3.5 - 0.8;
+        const angle = (i / particleCount) * Math.PI * 2;
+        const r = radius + 0.38 + (i % 3) * 0.25;
+        positions[i * 3] = Math.cos(angle) * r;
+        positions[i * 3 + 1] = Math.sin(angle) * (r * 0.65);
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 0.8 - 0.3;
       }
       const particlesGeo = new THREE.BufferGeometry();
       particlesGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       const particlesMat = new THREE.PointsMaterial({
-        color: 0xc88a36,
-        size: 0.055,
+        color: 0xb47427,
+        size: 0.045,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.45,
       });
       const particles = new THREE.Points(particlesGeo, particlesMat);
       scene.add(particles);
 
-      // Pointer tracking for smooth interactive tilt
+      // Smooth pointer parallax tracking
       let targetX = 0;
       let targetY = 0;
       let currentX = 0;
@@ -204,8 +150,8 @@ export function MacanThreeScene({ variant = 'hero', className = '' }: MacanThree
         const rect = container.getBoundingClientRect();
         const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-        targetX = nx * 0.55;
-        targetY = -ny * 0.42;
+        targetX = nx * 0.42;
+        targetY = -ny * 0.3;
       };
 
       const handlePointerLeave = () => {
@@ -234,33 +180,16 @@ export function MacanThreeScene({ variant = 'hero', className = '' }: MacanThree
         animationId = requestAnimationFrame(animate);
         const t = clock.getElapsedTime();
 
-        currentX += (targetX - currentX) * 0.07;
-        currentY += (targetY - currentY) * 0.07;
-        boostRef.current *= 0.94;
+        currentX += (targetX - currentX) * 0.08;
+        currentY += (targetY - currentY) * 0.08;
+        spinCurrentRef.current += (spinTargetRef.current - spinCurrentRef.current) * 0.08;
 
-        // Smooth medallion floating + rotation
-        medallionGroup.position.y = Math.sin(t * 1.4) * 0.11;
-        medallionGroup.rotation.y = Math.sin(t * 0.65) * 0.34 + currentX + boostRef.current;
-        medallionGroup.rotation.x = Math.cos(t * 0.55) * 0.09 - currentY;
+        // Gentle breathing float while keeping the logo readable & upright
+        badgeGroup.position.y = Math.sin(t * 1.45) * 0.07;
+        badgeGroup.rotation.y = Math.sin(t * 0.7) * 0.22 + currentX + spinCurrentRef.current;
+        badgeGroup.rotation.x = Math.cos(t * 0.6) * 0.05 - currentY;
 
-        const scalePulse = 1 + Math.min(boostRef.current * 0.04, 0.14);
-        medallionGroup.scale.setScalar(scalePulse);
-
-        orbitRing.rotation.z = t * 0.45 + boostRef.current * 0.5;
-        outerRing.rotation.z = -t * 0.2;
-
-        // Orbiting coffee beans
-        for (const node of orbitNodes) {
-          const a = node.phase + t * node.speed;
-          node.mesh.position.x = Math.cos(a) * node.radius;
-          node.mesh.position.z = Math.sin(a) * (node.radius * 0.52);
-          node.mesh.position.y = Math.sin(a * 1.4) * node.yAmp;
-          node.mesh.rotation.x += 0.012;
-          node.mesh.rotation.y += 0.018;
-        }
-
-        particles.rotation.y = t * 0.04 + currentX * 0.25;
-        particles.position.y = Math.sin(t * 0.5) * 0.08;
+        particles.rotation.z = t * 0.06;
 
         renderer?.render(scene, camera);
       };
@@ -272,18 +201,13 @@ export function MacanThreeScene({ variant = 'hero', className = '' }: MacanThree
         container.removeEventListener('pointermove', handlePointerMove);
         container.removeEventListener('pointerleave', handlePointerLeave);
         resizeObserver.disconnect();
-        coinGeo.dispose();
+        bodyGeo.dispose();
+        bodyMat.dispose();
         faceGeo.dispose();
-        rimMat.dispose();
         faceMat.dispose();
         logoTexture.dispose();
-        outerRingGeo.dispose();
-        outerRingMat.dispose();
-        orbitRingGeo.dispose();
-        orbitRingMat.dispose();
-        beanGeo.dispose();
-        beanMat.dispose();
-        accentBeadMat.dispose();
+        crimsonRingGeo.dispose();
+        crimsonRingMat.dispose();
         particlesGeo.dispose();
         particlesMat.dispose();
         renderer?.dispose();
@@ -293,19 +217,21 @@ export function MacanThreeScene({ variant = 'hero', className = '' }: MacanThree
     }
   }, [variant, webglFailed]);
 
-  const triggerSpinBoost = () => {
-    boostRef.current += 4.2;
-    setPulseCount((c) => c + 1);
+  const handleSpin = () => {
+    spinTargetRef.current += Math.PI * 2;
   };
 
   if (webglFailed) {
     return (
       <div
-        onClick={triggerSpinBoost}
-        className={`relative flex flex-col items-center justify-center rounded-2xl border border-[#785A3C]/15 bg-[#FAF4E6] p-6 cursor-pointer ${className}`}
+        onClick={handleSpin}
+        className={`relative flex flex-col items-center justify-center rounded-2xl bg-[#FAF4E6] p-6 cursor-pointer ${className}`}
       >
-        <TigerEmblem size={variant === 'hero' ? 120 : 82} className="animate-pulse" />
-        <span className="mt-3 text-xs font-semibold text-[#7A6A5C]">Medali Tjap Macan</span>
+        <img
+          src={tjapMacanLogo}
+          alt="Logo Tjap Macan"
+          className="h-40 w-40 rounded-full object-cover border-2 border-[#C81D1D]/40 shadow-md"
+        />
       </div>
     );
   }
@@ -314,25 +240,25 @@ export function MacanThreeScene({ variant = 'hero', className = '' }: MacanThree
     <div className={`relative group ${className}`}>
       <div
         ref={containerRef}
-        onClick={triggerSpinBoost}
+        onClick={handleSpin}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            triggerSpinBoost();
+            handleSpin();
           }
         }}
-        aria-label="Model 3D Medali Tjap Macan interaktif, klik untuk memutar"
+        aria-label="Logo 3D Kafe Tjap Macan interaktif, klik untuk memutar"
         className="h-full w-full cursor-pointer select-none outline-none"
       />
       <button
         type="button"
-        onClick={triggerSpinBoost}
-        className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-[#785A3C]/20 bg-white/85 px-3 py-1 text-[11px] font-semibold text-[#1C1512] shadow-xs backdrop-blur-md transition hover:scale-105 hover:bg-white active:scale-95"
+        onClick={handleSpin}
+        className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#785A3C]/20 bg-white/90 px-3 py-1 text-[11px] font-bold text-[#1A1412] shadow-xs backdrop-blur-md transition hover:border-[#C81D1D]/40 hover:bg-white active:scale-95"
       >
-        <Sparkles className="h-3 w-3 text-[#C81D1D]" />
-        <span>Putar 3D {pulseCount > 0 ? `(${pulseCount})` : ''}</span>
+        <RotateCw className="h-3 w-3 text-[#C81D1D]" />
+        <span>Putar 360°</span>
       </button>
     </div>
   );

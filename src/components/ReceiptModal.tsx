@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Printer, X, CheckCircle2 } from 'lucide-react';
 import type { StoreSettings, Transaction } from '../types/pos';
 import { formatDateTimeID, formatIDR } from '../lib/storage';
+import tjapMacanLogo from '../assets/tjap-macan-logo.jpg';
 
 interface ReceiptModalProps {
   transaction: Transaction | null;
@@ -70,9 +71,9 @@ export function ReceiptModal({ transaction, settings, onClose, justPaid = false 
             >
               <div className="flex flex-col items-center text-center border-b border-dashed border-neutral-300 pb-3">
                 <img
-                  src="./tjap-macan-logo.jpg"
-                  alt="Logo"
-                  className="h-14 w-14 rounded-full object-cover border border-neutral-200 mb-2"
+                  src={tjapMacanLogo}
+                  alt="Logo Kafe Tjap Macan"
+                  className="h-16 w-16 rounded-full object-cover border border-[#C81D1D]/30 mb-2"
                 />
                 <p className="font-heritage text-base font-bold leading-tight">{settings.storeName}</p>
                 <p className="text-[11px] text-neutral-600 mt-0.5">{settings.address}</p>

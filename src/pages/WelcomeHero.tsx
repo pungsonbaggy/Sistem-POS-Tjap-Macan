@@ -31,16 +31,18 @@ export function WelcomeHero({ settings, menuCount, transactions, onNavigate }: W
 
   return (
     <div className="space-y-8 pb-6">
-      {/* Hero Section inspired by reference 2 + Tjap Macan heritage aesthetic */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#785A3C]/16 bg-white/80 p-6 sm:p-10 shadow-[0_20px_50px_-24px_rgba(28,21,18,0.16)] backdrop-blur-sm">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-[#C81D1D]/8 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-16 -left-16 h-60 w-60 rounded-full bg-[#B47427]/10 blur-3xl"
-        />
+      {/* Hero Section with Leopard Motif top trim + Tjap Macan 3D original logo */}
+      <section className="relative overflow-hidden rounded-3xl border border-[#785A3C]/16 bg-white/92 shadow-[0_20px_50px_-24px_rgba(28,21,18,0.16)] backdrop-blur-sm">
+        <div className="h-3 w-full bg-leopard-motif border-b border-[#785A3C]/12" />
+        <div className="p-6 sm:p-10 relative">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-[#C81D1D]/8 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-16 -left-16 h-60 w-60 rounded-full bg-[#E5A93B]/12 blur-3xl"
+          />
 
         <div className="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
           {/* Left Hero Copy */}
@@ -115,11 +117,11 @@ export function WelcomeHero({ settings, menuCount, transactions, onNavigate }: W
                 type="button"
                 whileHover={{ scale: 1.02, y: -1 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => onNavigate('menu')}
+                onClick={() => onNavigate('ig-display')}
                 className="inline-flex items-center gap-2 rounded-full border border-[#785A3C]/16 bg-[#FAF5EA] px-5 py-3 text-sm font-semibold text-[#1C1512] transition hover:bg-[#F1E6D4]"
               >
                 <PlusCircle className="h-4 w-4 text-[#C81D1D]" />
-                <span>Tambah Menu</span>
+                <span>Katalog Bio IG</span>
               </motion.button>
             </motion.div>
 
@@ -149,26 +151,27 @@ export function WelcomeHero({ settings, menuCount, transactions, onNavigate }: W
             </motion.div>
           </div>
 
-          {/* Right Three.js Interactive 3D Tjap Macan Medallion */}
+          {/* Right Three.js Interactive 3D Tjap Macan Original Logo */}
           <motion.div
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.55, delay: 0.15 }}
             className="lg:col-span-5"
           >
-            <div className="relative rounded-3xl border border-[#785A3C]/16 bg-gradient-to-br from-[#FAF4E6] via-[#FFFDF8] to-[#F3E7D2] p-3 shadow-inner">
+            <div className="relative rounded-3xl border border-[#785A3C]/16 bg-leopard-subtle p-3 shadow-inner">
               <div className="flex items-center justify-between px-3 pt-1 pb-0.5 text-[11px] font-semibold text-[#68594E]">
                 <span className="inline-flex items-center gap-1.5">
                   <Sparkles className="h-3.5 w-3.5 text-[#C81D1D]" />
-                  <span>Three.js 3D Emblem Interaktif</span>
+                  <span>Logo 3D Tjap Macan</span>
                 </span>
-                <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] text-[#B47427] border border-[#B47427]/20">
-                  Gerakkan kursor / sentuh
+                <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-bold text-[#A86A28] border border-[#A86A28]/25">
+                  Gerakkan / klik putar
                 </span>
               </div>
               <MacanThreeScene variant="hero" className="h-[270px] sm:h-[310px] w-full" />
             </div>
           </motion.div>
+        </div>
         </div>
       </section>
 

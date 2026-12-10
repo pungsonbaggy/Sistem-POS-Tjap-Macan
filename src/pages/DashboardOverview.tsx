@@ -184,7 +184,7 @@ export function DashboardOverview({
         </div>
       </div>
 
-      {/* 4 KPI Cards with animated progress bars & Card Over 3D tilt */}
+      {/* 4 KPI Cards with animated golden-amber progress bars (matching reference 3) & 3D Card Over */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <InteractiveCard delay={0.04} className="p-5">
           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#7A6A5C]">
@@ -193,19 +193,19 @@ export function DashboardOverview({
               <Wallet className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2.5 text-2xl font-extrabold font-mono-num text-[#1C1512]">
+          <div className="mt-2.5 text-2xl sm:text-[28px] font-extrabold font-num text-[#1A1412] leading-none">
             <AnimatedNumber value={stats.revenue} formatter={formatIDR} />
           </div>
-          <div className="mt-3 flex items-center justify-between text-[11px] text-[#68594E] mb-1.5">
+          <div className="mt-3.5 flex items-center justify-between text-[11px] text-[#68594E] mb-1.5">
             <span>Target tercapai</span>
-            <span className="font-bold text-[#1C1512]">{stats.targetPct}%</span>
+            <span className="font-bold text-[#1A1412]">{stats.targetPct}%</span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-[#F2E9DA]">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFECE6]">
             <motion.div
               initial={{ width: 0 }}
-              animate={{ width: `${Math.max(6, stats.targetPct)}%` }}
+              animate={{ width: `${Math.max(8, stats.targetPct)}%` }}
               transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-              className="h-full rounded-full bg-gradient-to-r from-[#C81D1D] to-[#D97706]"
+              className="h-full rounded-full bg-[#E5A93B]"
             />
           </div>
         </InteractiveCard>
@@ -217,19 +217,19 @@ export function DashboardOverview({
               <Receipt className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2.5 text-2xl font-extrabold font-mono-num text-[#1C1512]">
+          <div className="mt-2.5 text-2xl sm:text-[28px] font-extrabold font-num text-[#1A1412] leading-none">
             <AnimatedNumber value={stats.count} />
           </div>
-          <div className="mt-3 flex items-center justify-between text-[11px] text-[#68594E] mb-1.5">
+          <div className="mt-3.5 flex items-center justify-between text-[11px] text-[#68594E] mb-1.5">
             <span>Open Bill aktif</span>
-            <span className="font-bold text-[#1C1512]">{openBills.length} meja</span>
+            <span className="font-bold text-[#1A1412]">{openBills.length} meja</span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-[#F2E9DA]">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFECE6]">
             <motion.div
               initial={{ width: 0 }}
-              animate={{ width: `${Math.min(100, Math.max(15, stats.count * 8))}%` }}
+              animate={{ width: `${Math.min(100, Math.max(18, stats.count * 8))}%` }}
               transition={{ duration: 0.85, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="h-full rounded-full bg-emerald-600"
+              className="h-full rounded-full bg-[#E5A93B]"
             />
           </div>
         </InteractiveCard>
@@ -241,19 +241,19 @@ export function DashboardOverview({
               <TrendingUp className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2.5 text-2xl font-extrabold font-mono-num text-[#1C1512]">
+          <div className="mt-2.5 text-2xl sm:text-[28px] font-extrabold font-num text-[#1A1412] leading-none">
             <AnimatedNumber value={stats.avg} formatter={formatIDR} />
           </div>
-          <div className="mt-3 flex items-center justify-between text-[11px] text-[#68594E] mb-1.5">
+          <div className="mt-3.5 flex items-center justify-between text-[11px] text-[#68594E] mb-1.5">
             <span>Per struk belanja</span>
             <span className="font-bold text-[#B47427]">Stabil</span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-[#F2E9DA]">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFECE6]">
             <motion.div
               initial={{ width: 0 }}
-              animate={{ width: `${Math.min(100, Math.max(14, Math.round((stats.avg / 150000) * 100)))}%` }}
+              animate={{ width: `${Math.min(100, Math.max(16, Math.round((stats.avg / 150000) * 100)))}%` }}
               transition={{ duration: 0.85, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
-              className="h-full rounded-full bg-[#B47427]"
+              className="h-full rounded-full bg-[#E5A93B]"
             />
           </div>
         </InteractiveCard>
@@ -261,27 +261,27 @@ export function DashboardOverview({
         <InteractiveCard delay={0.19} className="p-5">
           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#7A6A5C]">
             <span>Item Terjual</span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1C1512]/8 text-[#1C1512]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1A1412]/8 text-[#1A1412]">
               <ShoppingBag className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2.5 text-2xl font-extrabold font-mono-num text-[#1C1512]">
+          <div className="mt-2.5 text-2xl sm:text-[28px] font-extrabold font-num text-[#1A1412] leading-none">
             <AnimatedNumber value={stats.itemsSold} />
           </div>
-          <div className="mt-3 flex items-center justify-between text-[11px] text-[#68594E] mb-1.5">
+          <div className="mt-3.5 flex items-center justify-between text-[11px] text-[#68594E] mb-1.5">
             <span>Menu tersedia</span>
-            <span className="font-bold text-[#1C1512]">
+            <span className="font-bold text-[#1A1412]">
               {availableMenusCount}/{menus.length}
             </span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-[#F2E9DA]">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFECE6]">
             <motion.div
               initial={{ width: 0 }}
               animate={{
                 width: `${menus.length ? Math.round((availableMenusCount / menus.length) * 100) : 0}%`,
               }}
               transition={{ duration: 0.85, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="h-full rounded-full bg-[#1C1512]"
+              className="h-full rounded-full bg-[#E5A93B]"
             />
           </div>
         </InteractiveCard>
@@ -523,15 +523,20 @@ export function DashboardOverview({
           )}
         </InteractiveCard>
 
-        <InteractiveCard delay={0.38} className="lg:col-span-5 p-4 bg-gradient-to-br from-[#FAF4E6] to-white">
-          <div className="flex items-center justify-between px-1 mb-1">
-            <div className="flex items-center gap-2">
-              <TigerEmblem size={22} />
-              <span className="text-xs font-bold text-[#1C1512]">Maskot 3D Tjap Macan</span>
+        <InteractiveCard delay={0.38} className="lg:col-span-5 overflow-hidden bg-leopard-subtle">
+          <div className="h-2.5 w-full bg-leopard-motif border-b border-[#785A3C]/12" />
+          <div className="p-4">
+            <div className="flex items-center justify-between px-1 mb-1">
+              <div className="flex items-center gap-2">
+                <TigerEmblem size={24} />
+                <span className="text-xs font-extrabold text-[#1A1412]">Logo 3D Tjap Macan</span>
+              </div>
+              <span className="rounded-full bg-white/85 px-2.5 py-0.5 text-[10px] font-bold text-[#68594E] border border-[#785A3C]/15">
+                Interaktif • Klik Putar
+              </span>
             </div>
-            <span className="text-[11px] font-medium text-[#7A6A5C]">Klik untuk putar</span>
+            <MacanThreeScene variant="compact" className="h-[205px] w-full" />
           </div>
-          <MacanThreeScene variant="compact" className="h-[205px] w-full" />
         </InteractiveCard>
       </div>
     </div>

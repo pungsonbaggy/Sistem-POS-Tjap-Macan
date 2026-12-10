@@ -10,6 +10,7 @@ import {
   DEFAULT_SETTINGS,
   STARTER_CATEGORIES,
   STARTER_MENUS,
+  STARTER_MENU_IMAGES,
   createStarterTransactions,
 } from '../data/starterData';
 
@@ -49,6 +50,35 @@ export function createInitialSnapshot(): PosDatabaseSnapshot {
   };
 }
 
+function migrateSnapshot(raw: PosDatabaseSnapshot): PosDatabaseSnapshot {
+  const existingIds = new Set(raw.menus.map((m) => m.id));
+  const butterscotch = STARTER_MENUS.find((m) => m.id === 'menu-11');
+  const upgradedMenus = raw.menus.map((m) => {
+    if (m.id === 'menu-2' && m.name === 'Kopi Hitam Tubruk Heritage') {
+      const americanoStarter = STARTER_MENUS.find((s) => s.id === 'menu-2');
+      return americanoStarter ? { ...americanoStarter, imageUrl: m.imageUrl || americanoStarter.imageUrl } : m;
+    }
+    const starterImg = STARTER_MENU_IMAGES[m.id];
+    if (!m.imageUrl && starterImg) {
+      return { ...m, imageUrl: starterImg };
+    }
+    return m;
+  });
+
+  if (butterscotch && !existingIds.has('menu-11')) {
+    upgradedMenus.splice(1, 0, butterscotch);
+  }
+
+  return {
+    ...raw,
+    menus: upgradedMenus,
+    settings: {
+      ...DEFAULT_SETTINGS,
+      ...raw.settings,
+    },
+  };
+}
+
 export async function loadSnapshot(): Promise<PosDatabaseSnapshot> {
   try {
     const db = await openIDB();
@@ -60,7 +90,7 @@ export async function loadSnapshot(): Promise<PosDatabaseSnapshot> {
       req.onerror = () => reject(req.error);
     });
     if (result && Array.isArray(result.menus) && Array.isArray(result.categories)) {
-      return result;
+      return migrateSnapshot(result);
     }
   } catch {
     // Fallback to localStorage below
@@ -71,7 +101,7 @@ export async function loadSnapshot(): Promise<PosDatabaseSnapshot> {
     if (raw) {
       const parsed = JSON.parse(raw) as PosDatabaseSnapshot;
       if (parsed && Array.isArray(parsed.menus)) {
-        return parsed;
+        return migrateSnapshot(parsed);
       }
     }
   } catch {

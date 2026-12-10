@@ -1,4 +1,4 @@
-export type NavTab = 'home' | 'dashboard' | 'pos' | 'menu' | 'reports' | 'settings';
+export type NavTab = 'home' | 'dashboard' | 'pos' | 'menu' | 'reports' | 'ig-display' | 'settings';
 
 export type OrderType = 'dine-in' | 'takeaway';
 
@@ -85,6 +85,10 @@ export interface StoreSettings {
   printerWidth: '58mm' | '80mm';
   qrisImageUrl?: string;
   dailyTarget: number;
+  openHours: string;
+  whatsappOrder: string;
+  cashierPinEnabled: boolean;
+  cashierPin: string;
 }
 
 export interface PosDatabaseSnapshot {

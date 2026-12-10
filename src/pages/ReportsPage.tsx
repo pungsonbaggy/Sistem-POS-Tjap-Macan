@@ -180,21 +180,21 @@ export function ReportsPage({
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(idx * 0.025, 0.2) }}
-                className="flex flex-wrap items-center justify-between gap-4 p-4 transition hover:bg-[#FAF5EA]/55"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-4 sm:px-5 transition hover:bg-[#FAF5EA]/55"
               >
-                <div className="min-w-[210px] flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono-num text-xs font-extrabold text-[#C81D1D]">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-num text-xs font-extrabold text-[#C81D1D]">
                       {tx.receiptNo}
                     </span>
                     <span className="rounded-full bg-[#FAF5EA] border border-[#785A3C]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#1C1512]">
                       {tx.paymentMethod}
                     </span>
-                    <span className="text-xs font-bold text-[#1C1512]">
+                    <span className="text-xs font-bold text-[#1C1512] truncate">
                       {tx.tableOrCustomer || '-'}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-[#68594E] line-clamp-1">
+                  <p className="mt-1 text-xs text-[#68594E] line-clamp-2">
                     {tx.items.map((i) => `${i.qty}x ${i.name}`).join(', ')}
                   </p>
                   <p className="mt-0.5 text-[11px] text-[#9B8B7E]">
@@ -202,8 +202,8 @@ export function ReportsPage({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2.5">
-                  <span className="font-mono-num text-sm font-extrabold text-[#1C1512]">
+                <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                  <span className="font-num text-sm font-extrabold text-[#1C1512]">
                     {formatIDR(tx.total)}
                   </span>
                   <button

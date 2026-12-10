@@ -1,4 +1,17 @@
 import type { Category, MenuItem, StoreSettings, Transaction } from '../types/pos';
+import americanoImg from '../assets/menu/americano.jpg';
+import butterscotchImg from '../assets/menu/butterscotch.jpg';
+import latteImg from '../assets/menu/latte.jpg';
+import matchaImg from '../assets/menu/matcha.jpg';
+import kopiSusuImg from '../assets/menu/kopi-susu-macan.jpg';
+
+export const STARTER_MENU_IMAGES: Record<string, string> = {
+  'menu-1': kopiSusuImg,
+  'menu-2': americanoImg,
+  'menu-3': latteImg,
+  'menu-4': matchaImg,
+  'menu-11': butterscotchImg,
+};
 
 export const DEFAULT_SETTINGS: StoreSettings = {
   storeName: 'Kafe Tjap Macan',
@@ -15,6 +28,10 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   printerWidth: '58mm',
   qrisImageUrl: '',
   dailyTarget: 2500000,
+  openHours: 'Setiap Hari • 08:00 – 22:00 WIB',
+  whatsappOrder: '6281234567890',
+  cashierPinEnabled: false,
+  cashierPin: '1234',
 };
 
 export const STARTER_CATEGORIES: Category[] = [
@@ -31,6 +48,7 @@ export const STARTER_MENUS: MenuItem[] = [
     categoryId: 'cat-kopi',
     price: 24000,
     description: 'Espresso house blend dengan gula aren Nusantara & susu creamy racikan khas.',
+    imageUrl: kopiSusuImg,
     available: true,
     isFeatured: true,
     variants: [
@@ -41,16 +59,32 @@ export const STARTER_MENUS: MenuItem[] = [
     createdAt: '2026-12-01T08:00:00.000Z',
   },
   {
-    id: 'menu-2',
-    name: 'Kopi Hitam Tubruk Heritage',
+    id: 'menu-11',
+    name: 'Butterscotch Sea Salt Latte',
     categoryId: 'cat-kopi',
-    price: 18000,
-    description: 'Biji robusta-arabika sangrai gelap dengan aroma karamel dan rempah tipis.',
+    price: 29000,
+    description: 'Saus butterscotch karamel lembut, espresso double shot, dan krim sea salt gurih.',
+    imageUrl: butterscotchImg,
+    available: true,
+    isFeatured: true,
+    variants: [
+      { id: 'v-ice', name: 'Ice', priceDelta: 0 },
+      { id: 'v-oat', name: 'Ice Oat Milk', priceDelta: 6000 },
+    ],
+    createdAt: '2026-12-01T08:02:00.000Z',
+  },
+  {
+    id: 'menu-2',
+    name: 'Iced Americano',
+    categoryId: 'cat-kopi',
+    price: 20000,
+    description: 'Double shot arabika panggang medium dengan es kristal jernih, segar dan clean.',
+    imageUrl: americanoImg,
     available: true,
     isFeatured: false,
     variants: [
+      { id: 'v-ice', name: 'Ice', priceDelta: 0 },
       { id: 'v-hot', name: 'Hot', priceDelta: 0 },
-      { id: 'v-ice', name: 'Ice Americano', priceDelta: 2000 },
     ],
     createdAt: '2026-12-01T08:05:00.000Z',
   },
@@ -59,7 +93,8 @@ export const STARTER_MENUS: MenuItem[] = [
     name: 'Caffè Latte Klasik',
     categoryId: 'cat-kopi',
     price: 26000,
-    description: 'Double ristretto lembut berpadu steamed milk berbusa halus.',
+    description: 'Double ristretto lembut berpadu microfoam susu hangat yang creamy.',
+    imageUrl: latteImg,
     available: true,
     isFeatured: false,
     variants: [
@@ -73,12 +108,14 @@ export const STARTER_MENUS: MenuItem[] = [
     name: 'Matcha Macan Latte',
     categoryId: 'cat-nonkopi',
     price: 28000,
-    description: 'Pure ceremonial Uji matcha dengan susu segar dan sentuhan madu.',
+    description: 'Pure ceremonial Uji matcha dengan susu segar dingin yang pekat dan earthy.',
+    imageUrl: matchaImg,
     available: true,
     isFeatured: true,
     variants: [
       { id: 'v-ice', name: 'Ice', priceDelta: 0 },
       { id: 'v-hot', name: 'Hot', priceDelta: 0 },
+      { id: 'v-oat', name: 'Oat Milk', priceDelta: 6000 },
     ],
     createdAt: '2026-12-01T08:15:00.000Z',
   },
@@ -202,17 +239,17 @@ export function createStarterTransactions(): Transaction[] {
       orderType: 'takeaway',
       tableOrCustomer: 'Kak Nadia',
       items: [
-        { cartKey: 'k3', menuId: 'menu-4', name: 'Matcha Macan Latte', unitPrice: 28000, qty: 2, variantName: 'Ice' },
+        { cartKey: 'k3', menuId: 'menu-11', name: 'Butterscotch Sea Salt Latte', unitPrice: 29000, qty: 2, variantName: 'Ice' },
         { cartKey: 'k4', menuId: 'menu-10', name: 'Pisang Goreng Gula Aren', unitPrice: 21000, qty: 1 },
       ],
-      subtotal: 77000,
+      subtotal: 79000,
       discountAmount: 0,
       taxAmount: 0,
       serviceAmount: 0,
-      total: 77000,
+      total: 79000,
       paymentMethod: 'cash',
       amountPaid: 100000,
-      changeAmount: 23000,
+      changeAmount: 21000,
       cashierName: 'Kasir Utama',
     },
     {
@@ -223,15 +260,15 @@ export function createStarterTransactions(): Transaction[] {
       tableOrCustomer: 'Meja 05',
       items: [
         { cartKey: 'k5', menuId: 'menu-7', name: 'Nasi Goreng Tjap Macan', unitPrice: 36000, qty: 2, variantName: 'Pedas Sedang' },
-        { cartKey: 'k6', menuId: 'menu-6', name: 'Teh Tarik Macan', unitPrice: 20000, qty: 2, variantName: 'Ice' },
+        { cartKey: 'k6', menuId: 'menu-4', name: 'Matcha Macan Latte', unitPrice: 28000, qty: 2, variantName: 'Ice' },
       ],
-      subtotal: 112000,
+      subtotal: 128000,
       discountAmount: 0,
       taxAmount: 0,
       serviceAmount: 0,
-      total: 112000,
+      total: 128000,
       paymentMethod: 'qris',
-      amountPaid: 112000,
+      amountPaid: 128000,
       changeAmount: 0,
       cashierName: 'Kasir Utama',
     },
@@ -301,16 +338,16 @@ export function createStarterTransactions(): Transaction[] {
       orderType: 'dine-in',
       tableOrCustomer: 'Meja 03',
       items: [
-        { cartKey: 'k12', menuId: 'menu-5', name: 'Coklat Rempah Hangat', unitPrice: 25000, qty: 2, variantName: 'Hot' },
+        { cartKey: 'k12', menuId: 'menu-2', name: 'Iced Americano', unitPrice: 20000, qty: 2, variantName: 'Ice' },
         { cartKey: 'k13', menuId: 'menu-10', name: 'Pisang Goreng Gula Aren', unitPrice: 21000, qty: 2 },
       ],
-      subtotal: 92000,
+      subtotal: 82000,
       discountAmount: 0,
       taxAmount: 0,
       serviceAmount: 0,
-      total: 92000,
+      total: 82000,
       paymentMethod: 'card',
-      amountPaid: 92000,
+      amountPaid: 82000,
       changeAmount: 0,
       cashierName: 'Kasir Utama',
     },
@@ -341,17 +378,17 @@ export function createStarterTransactions(): Transaction[] {
       orderType: 'takeaway',
       tableOrCustomer: 'Ibu Sari',
       items: [
-        { cartKey: 'k16', menuId: 'menu-2', name: 'Kopi Hitam Tubruk Heritage', unitPrice: 18000, qty: 3, variantName: 'Hot' },
+        { cartKey: 'k16', menuId: 'menu-2', name: 'Iced Americano', unitPrice: 20000, qty: 3, variantName: 'Hot' },
         { cartKey: 'k17', menuId: 'menu-9', name: 'Roti Bakar Srikaya Mentega', unitPrice: 22000, qty: 2, variantName: 'Klasik' },
       ],
-      subtotal: 98000,
+      subtotal: 104000,
       discountAmount: 0,
       taxAmount: 0,
       serviceAmount: 0,
-      total: 98000,
+      total: 104000,
       paymentMethod: 'cash',
-      amountPaid: 100000,
-      changeAmount: 2000,
+      amountPaid: 110000,
+      changeAmount: 6000,
       cashierName: 'Kasir Utama',
     },
   ];

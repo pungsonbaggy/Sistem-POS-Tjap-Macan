@@ -61,18 +61,18 @@ export function SettingsPage({
         setForm(parsed.settings ?? form);
       }
     } catch {
-      // Ignore malformed JSON silently or handled in parent
+      // Ignore malformed JSON
     }
   };
 
   return (
     <div className="space-y-6 pb-8">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1C1512]">
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1A1412]">
           Pengaturan Kafe &amp; Cadangan Data
         </h1>
         <p className="text-sm text-[#68594E]">
-          Atur identitas struk, pajak/service, gambar QRIS statis toko, dan backup database iPad.
+          Atur identitas struk, jam buka katalog IG, PIN kasir, pajak/service, QRIS statis, dan backup iPad.
         </p>
       </div>
 
@@ -81,12 +81,12 @@ export function SettingsPage({
         <form onSubmit={handleSave} className="lg:col-span-7 space-y-5">
           <InteractiveCard className="p-6 space-y-4">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#7A6A5C]">
-              Identitas Struk &amp; Kasir
+              Identitas Struk, Kasir &amp; Katalog IG
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-[#1C1512] mb-1">Nama Kafe</label>
+                <label className="block text-xs font-bold text-[#1A1412] mb-1">Nama Kafe</label>
                 <input
                   type="text"
                   value={form.storeName}
@@ -95,7 +95,7 @@ export function SettingsPage({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1C1512] mb-1">Nama Kasir Default</label>
+                <label className="block text-xs font-bold text-[#1A1412] mb-1">Nama Kasir Default</label>
                 <input
                   type="text"
                   value={form.cashierName}
@@ -104,7 +104,16 @@ export function SettingsPage({
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-[#1C1512] mb-1">Alamat Kafe</label>
+                <label className="block text-xs font-bold text-[#1A1412] mb-1">Tagline Kafe</label>
+                <input
+                  type="text"
+                  value={form.tagline}
+                  onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+                  className="w-full rounded-xl border border-[#785A3C]/20 bg-[#FAF5EA]/50 px-3.5 py-2 text-sm focus:border-[#C81D1D] focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-[#1A1412] mb-1">Alamat Kafe</label>
                 <input
                   type="text"
                   value={form.address}
@@ -113,7 +122,7 @@ export function SettingsPage({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1C1512] mb-1">No. HP / WhatsApp</label>
+                <label className="block text-xs font-bold text-[#1A1412] mb-1">No. HP / Telepon</label>
                 <input
                   type="text"
                   value={form.phone}
@@ -122,7 +131,7 @@ export function SettingsPage({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1C1512] mb-1">Instagram</label>
+                <label className="block text-xs font-bold text-[#1A1412] mb-1">Instagram</label>
                 <input
                   type="text"
                   value={form.instagram}
@@ -131,18 +140,42 @@ export function SettingsPage({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1C1512] mb-1">
+                <label className="block text-xs font-bold text-[#1A1412] mb-1">
+                  Jam Buka (Tampil di Katalog IG)
+                </label>
+                <input
+                  type="text"
+                  value={form.openHours || ''}
+                  onChange={(e) => setForm({ ...form, openHours: e.target.value })}
+                  placeholder="Setiap Hari • 08:00 – 22:00 WIB"
+                  className="w-full rounded-xl border border-[#785A3C]/20 bg-[#FAF5EA]/50 px-3.5 py-2 text-sm focus:border-[#C81D1D] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1A1412] mb-1">
+                  WhatsApp Pemesanan (awalan 62)
+                </label>
+                <input
+                  type="text"
+                  value={form.whatsappOrder || ''}
+                  onChange={(e) => setForm({ ...form, whatsappOrder: e.target.value })}
+                  placeholder="6281234567890"
+                  className="w-full rounded-xl border border-[#785A3C]/20 bg-[#FAF5EA]/50 px-3.5 py-2 font-num text-sm focus:border-[#C81D1D] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#1A1412] mb-1">
                   Target Omzet Harian (Rp)
                 </label>
                 <input
                   type="number"
                   value={form.dailyTarget}
                   onChange={(e) => setForm({ ...form, dailyTarget: Number(e.target.value) || 0 })}
-                  className="w-full rounded-xl border border-[#785A3C]/20 bg-[#FAF5EA]/50 px-3.5 py-2 font-mono-num text-sm focus:border-[#C81D1D] focus:outline-none"
+                  className="w-full rounded-xl border border-[#785A3C]/20 bg-[#FAF5EA]/50 px-3.5 py-2 font-num text-sm focus:border-[#C81D1D] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1C1512] mb-1">
+                <label className="block text-xs font-bold text-[#1A1412] mb-1">
                   Ukuran Kertas Thermal
                 </label>
                 <select
@@ -158,11 +191,11 @@ export function SettingsPage({
               </div>
             </div>
 
-            {/* Tax & Service */}
+            {/* Tax, Service & Cashier PIN */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[#785A3C]/12 pt-4">
               <div className="rounded-2xl bg-[#FAF5EA]/70 p-3.5 space-y-2">
-                <label className="flex items-center justify-between text-xs font-bold text-[#1C1512] cursor-pointer">
-                  <span>Aktifkan Pajak / PB1</span>
+                <label className="flex items-center justify-between text-xs font-bold text-[#1A1412] cursor-pointer">
+                  <span>Aktifkan Pajak / PB1 (%)</span>
                   <input
                     type="checkbox"
                     checked={form.taxEnabled}
@@ -175,13 +208,13 @@ export function SettingsPage({
                   disabled={!form.taxEnabled}
                   value={form.taxPercent}
                   onChange={(e) => setForm({ ...form, taxPercent: Number(e.target.value) || 0 })}
-                  className="w-full rounded-lg border border-[#785A3C]/18 bg-white px-3 py-1.5 font-mono-num text-xs disabled:opacity-50"
+                  className="w-full rounded-lg border border-[#785A3C]/18 bg-white px-3 py-1.5 font-num text-xs disabled:opacity-50"
                 />
               </div>
 
               <div className="rounded-2xl bg-[#FAF5EA]/70 p-3.5 space-y-2">
-                <label className="flex items-center justify-between text-xs font-bold text-[#1C1512] cursor-pointer">
-                  <span>Aktifkan Service Charge</span>
+                <label className="flex items-center justify-between text-xs font-bold text-[#1A1412] cursor-pointer">
+                  <span>Aktifkan Service Charge (%)</span>
                   <input
                     type="checkbox"
                     checked={form.serviceEnabled}
@@ -194,13 +227,39 @@ export function SettingsPage({
                   disabled={!form.serviceEnabled}
                   value={form.servicePercent}
                   onChange={(e) => setForm({ ...form, servicePercent: Number(e.target.value) || 0 })}
-                  className="w-full rounded-lg border border-[#785A3C]/18 bg-white px-3 py-1.5 font-mono-num text-xs disabled:opacity-50"
+                  className="w-full rounded-lg border border-[#785A3C]/18 bg-white px-3 py-1.5 font-num text-xs disabled:opacity-50"
                 />
+              </div>
+
+              <div className="rounded-2xl bg-[#FAF5EA]/70 p-3.5 space-y-2 sm:col-span-2">
+                <label className="flex items-center justify-between text-xs font-bold text-[#1A1412] cursor-pointer">
+                  <span>Kunci PIN Kasir &amp; Dashboard (Pisahkan dari Katalog Publik IG)</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.cashierPinEnabled)}
+                    onChange={(e) => setForm({ ...form, cashierPinEnabled: e.target.checked })}
+                    className="accent-[#C81D1D] h-4 w-4"
+                  />
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    type="password"
+                    maxLength={6}
+                    disabled={!form.cashierPinEnabled}
+                    value={form.cashierPin || ''}
+                    onChange={(e) => setForm({ ...form, cashierPin: e.target.value })}
+                    placeholder="PIN (mis. 1234)"
+                    className="w-40 rounded-lg border border-[#785A3C]/18 bg-white px-3 py-1.5 font-num text-xs disabled:opacity-50"
+                  />
+                  <span className="text-[11px] text-[#68594E]">
+                    Jika aktif, kasir &amp; laporan omzet dikunci PIN; Katalog IG tetap terbuka bebas.
+                  </span>
+                </div>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#1C1512] mb-1">
+              <label className="block text-xs font-bold text-[#1A1412] mb-1">
                 Pesan Bawah Struk
               </label>
               <textarea
@@ -232,11 +291,10 @@ export function SettingsPage({
 
         {/* Right: QRIS Image, Backup & Beginner Guide */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Static QRIS Upload */}
           <InteractiveCard className="p-5 space-y-3">
             <div className="flex items-center gap-2">
               <QrCode className="h-4 w-4 text-[#C81D1D]" />
-              <h2 className="text-sm font-extrabold text-[#1C1512]">Gambar QRIS Statis Toko</h2>
+              <h2 className="text-sm font-extrabold text-[#1A1412]">Gambar QRIS Statis Toko</h2>
             </div>
             <p className="text-xs text-[#68594E]">
               Upload foto QRIS resmi milikmu (dari GoPay Merchant / BCA / BRI / Dana Bisnis). Saat
@@ -250,7 +308,7 @@ export function SettingsPage({
               />
             )}
             <div className="flex flex-wrap gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#1C1512] px-4 py-2 text-xs font-bold text-white hover:bg-[#C81D1D] transition">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#1A1412] px-4 py-2 text-xs font-bold text-white hover:bg-[#C81D1D] transition">
                 <ImagePlus className="h-3.5 w-3.5" />
                 <span>{form.qrisImageUrl ? 'Ganti Gambar QRIS' : 'Upload Gambar QRIS'}</span>
                 <input type="file" accept="image/*" onChange={handleQrisUpload} className="hidden" />
@@ -271,11 +329,10 @@ export function SettingsPage({
             </div>
           </InteractiveCard>
 
-          {/* Backup & Reset */}
           <InteractiveCard className="p-5 space-y-3">
             <div className="flex items-center gap-2">
               <DatabaseBackup className="h-4 w-4 text-[#B47427]" />
-              <h2 className="text-sm font-extrabold text-[#1C1512]">Cadangkan &amp; Mulai Bersih</h2>
+              <h2 className="text-sm font-extrabold text-[#1A1412]">Cadangkan &amp; Mulai Bersih</h2>
             </div>
             <p className="text-xs text-[#68594E]">
               Simpan file cadangan menu &amp; transaksi secara berkala agar data aman walau pindah iPad.
@@ -289,13 +346,13 @@ export function SettingsPage({
                     `backup-tjap-macan-${new Date().toISOString().slice(0, 10)}.json`
                   )
                 }
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#785A3C]/22 bg-[#FAF5EA] py-2 text-xs font-bold text-[#1C1512] hover:bg-[#EFE3CE]"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#785A3C]/22 bg-[#FAF5EA] py-2 text-xs font-bold text-[#1A1412] hover:bg-[#EFE3CE]"
               >
                 <DatabaseBackup className="h-3.5 w-3.5" />
                 <span>Export Backup</span>
               </button>
 
-              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#785A3C]/22 bg-white py-2 text-xs font-bold text-[#1C1512] hover:bg-[#FAF5EA]">
+              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#785A3C]/22 bg-white py-2 text-xs font-bold text-[#1A1412] hover:bg-[#FAF5EA]">
                 <Upload className="h-3.5 w-3.5" />
                 <span>Import Backup</span>
                 <input type="file" accept=".json,application/json" onChange={handleImportFile} className="hidden" />
@@ -314,7 +371,7 @@ export function SettingsPage({
               <button
                 type="button"
                 onClick={onResetDemo}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#785A3C]/20 bg-white px-3 py-2 text-[11px] font-bold text-[#68594E] hover:text-[#1C1512]"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#785A3C]/20 bg-white px-3 py-2 text-[11px] font-bold text-[#68594E] hover:text-[#1A1412]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Reset Demo</span>
@@ -322,23 +379,23 @@ export function SettingsPage({
             </div>
           </InteractiveCard>
 
-          {/* Beginner Guide */}
-          <InteractiveCard className="p-5 space-y-2.5 bg-gradient-to-br from-[#FAF4E6] to-white">
+          <InteractiveCard className="p-5 space-y-2.5 bg-leopard-subtle">
             <div className="flex items-center gap-2">
               <HelpCircle className="h-4 w-4 text-[#C81D1D]" />
-              <h2 className="text-sm font-extrabold text-[#1C1512]">Panduan Singkat iPad &amp; Dana</h2>
+              <h2 className="text-sm font-extrabold text-[#1A1412]">Panduan Singkat iPad, IG &amp; Dana</h2>
             </div>
             <ul className="space-y-1.5 text-xs text-[#68594E] list-disc pl-4">
               <li>
-                <strong>Pasang di iPad:</strong> Buka link aplikasi ini di Safari iPad, tekan ikon{' '}
-                <em>Share</em> lalu pilih <strong>Add to Home Screen</strong>.
+                <strong>Link Bio Instagram:</strong> Buka tab <em>Katalog IG</em> lalu klik{' '}
+                <strong>Salin Link Menu IG</strong> (`?view=katalog`). Pengunjung IG hanya melihat menu &amp; harga.
               </li>
               <li>
-                <strong>Uang Masuk Rekening:</strong> Dana Tunai masuk laci kasir; dana QRIS masuk ke
-                akun GoPay/Bank QRIS milikmu dan cair otomatis ke rekening (biasanya H+1/instan).
+                <strong>Pasang di iPad Kasir:</strong> Buka link utama di Safari iPad, tekan{' '}
+                <em>Share → Add to Home Screen</em>.
               </li>
               <li>
-                <strong>Printer Thermal:</strong> Gunakan printer Bluetooth iOS atau Wi-Fi/LAN 58mm/80mm.
+                <strong>Uang Masuk Rekening:</strong> Tunai masuk laci kasir; QRIS masuk ke akun
+                merchant GoPay/Bank-mu lalu cair otomatis ke rekening (H+1/instan).
               </li>
             </ul>
           </InteractiveCard>
