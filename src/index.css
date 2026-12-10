@@ -1,20 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #FAF5EA;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F3E9D6;
-  --text-primary: #1A1412;
-  --text-secondary: #68594E;
-  --text-muted: #968577;
+  --bg-canvas: #FAF2E2;
+  --bg-surface: #FFFDF8;
+  --bg-subtle: #F3E5CC;
+  --text-primary: #1D140E;
+  --text-secondary: #624D3C;
+  --text-muted: #937A65;
+  --brand-orange: #D97724;
+  --brand-orange-dark: #B55B10;
+  --brand-amber: #ECA036;
   --brand-crimson: #C81D1D;
   --brand-crimson-hover: #A61414;
-  --brand-amber: #E5A93B;
-  --brand-caramel: #A86A28;
   --brand-emerald: #198754;
-  --border-soft: rgba(110, 82, 54, 0.14);
-  --border-strong: rgba(110, 82, 54, 0.24);
-  --grid-line: rgba(154, 122, 82, 0.08);
+  --border-soft: rgba(138, 86, 36, 0.16);
+  --border-strong: rgba(138, 86, 36, 0.28);
+  --grid-line: rgba(182, 118, 48, 0.085);
 }
 
 @layer base {
@@ -34,7 +35,7 @@
     font-family: 'Fraunces', Georgia, serif;
   }
 
-  /* Clean geometric sans numbers matching reference image (tabular, tight tracking, crisp bold) */
+  /* Crisp geometric sans numbers (tabular, tight tracking) matching user reference */
   .font-mono-num,
   .font-num {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -43,26 +44,28 @@
   }
 }
 
-/* Subtle SaaS graph-paper grid inspired by reference UI + warm Tjap Macan tone */
+/* Warm Tjap Macan Canvas: subtle graph grid + gentle leopard rosette warmth */
 .bg-tjap-grid {
-  background-color: var(--bg-canvas);
+  background-color: #FAF2E2;
   background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg opacity='0.065' fill='none'%3E%3Cpath d='M26 22c8-5 19-2 22 6 3 8-3 16-11 17-8 1-16-4-17-12-1-5 1-8 6-11z' fill='%23C96E1E'/%3E%3Cpath d='M23 19c4-3 10-4 15-2m10 6c4 5 3 12-1 17m-12 5c-6 1-12-3-14-9' stroke='%231E140D' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M114 34c9-5 21 0 22 10 2 8-5 15-13 15-9 0-16-6-16-14 0-5 2-8 7-11z' fill='%23D97724'/%3E%3Cpath d='M110 32c6-4 14-4 20 0m7 10c0 7-5 13-12 15m-14-4c-4-4-5-11-1-16' stroke='%231E140D' stroke-width='4.8' stroke-linecap='round'/%3E%3Cpath d='M66 106c10-4 21 2 22 12 2 9-7 17-16 16-9-1-16-9-15-17 1-5 4-9 9-11z' fill='%23C96E1E'/%3E%3Cpath d='M62 104c6-4 15-3 21 3m5 12c-1 7-7 13-15 13m-15-6c-4-5-3-13 1-18' stroke='%231E140D' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M146 118c7-4 16 2 16 11 0 8-7 13-15 12-8-1-13-7-12-15 1-4 4-6 11-8z' fill='%23D97724'/%3E%3Cpath d='M143 116c6-3 12-2 17 3m3 12c-1 6-7 10-13 10m-12-7c-3-4-2-10 1-15' stroke='%231E140D' stroke-width='4.4' stroke-linecap='round'/%3E%3Ccircle cx='88' cy='58' r='4.2' fill='%231E140D'/%3E%3Ccircle cx='34' cy='144' r='5' fill='%231E140D'/%3E%3Ccircle cx='116' cy='156' r='3.8' fill='%231E140D'/%3E%3C/g%3E%3C/svg%3E"),
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 36px 36px;
+  background-size: 180px 180px, 36px 36px, 36px 36px;
 }
 
-/* Authentic organic Leopard / Macan Tutul rosette motif (cream base + espresso & caramel rosettes) */
+/* Rich authentic Leopard / Macan Tutul pattern matching user's reference & logo ochre-orange */
 .bg-leopard-motif {
-  background-color: #EFE1C6;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none'%3E%3Cpath d='M18 14c5-4 13-2 15 4 2 5-2 11-7 12-5 1-11-3-12-8-1-3 1-6 4-8z' fill='%23A86A28' fill-opacity='0.34'/%3E%3Cpath d='M16 12c2-2 6-3 9-2m7 4c3 3 3 8 0 12m-8 4c-4 1-9-2-10-6' stroke='%231E1510' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M68 20c6-3 14 0 15 7 1 5-4 10-9 10-6 0-11-4-11-9 0-4 2-6 5-8z' fill='%23B47427' fill-opacity='0.32'/%3E%3Cpath d='M66 19c4-3 9-3 13 0m5 7c0 5-3 9-8 10m-10-3c-3-3-3-7-1-11' stroke='%231E1510' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpath d='M98 64c5-2 11 2 11 8 0 5-5 9-10 8-5-1-9-5-8-10 1-3 3-5 7-6z' fill='%23A86A28' fill-opacity='0.34'/%3E%3Cpath d='M96 63c4-2 8-1 11 2m2 8c-1 4-5 7-9 7m-8-5c-2-3-1-7 1-10' stroke='%231E1510' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M42 66c7-3 14 1 15 8 1 6-5 12-11 11-6-1-11-6-10-12 1-3 3-6 6-7z' fill='%239C5E1F' fill-opacity='0.32'/%3E%3Cpath d='M40 65c4-3 10-2 14 2m3 8c-1 5-5 9-10 9m-10-4c-3-4-2-9 1-12' stroke='%231E1510' stroke-width='3.6' stroke-linecap='round'/%3E%3Cpath d='M16 96c4-3 10-1 12 4 2 5-2 10-7 10-5 0-9-4-9-8 0-3 1-5 4-6z' fill='%23B47427' fill-opacity='0.3'/%3E%3Cpath d='M14 95c3-2 7-2 10 0m4 6c0 4-3 7-7 8m-8-4c-2-3-1-6 1-9' stroke='%231E1510' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M74 96c5-2 11 1 12 6 1 5-4 10-9 9-5 0-9-4-8-9 0-3 2-5 5-6z' fill='%23A86A28' fill-opacity='0.3'/%3E%3Cpath d='M72 95c4-2 8-1 11 2m3 6c-1 4-4 7-8 7m-8-4c-2-3-2-6 0-9' stroke='%231E1510' stroke-width='3.1' stroke-linecap='round'/%3E%3Ccircle cx='50' cy='38' r='2.8' fill='%231E1510' fill-opacity='0.75'/%3E%3Ccircle cx='106' cy='28' r='2.6' fill='%231E1510' fill-opacity='0.7'/%3E%3Ccircle cx='66' cy='58' r='2.4' fill='%231E1510' fill-opacity='0.65'/%3E%3Ccircle cx='28' cy='50' r='2.2' fill='%231E1510' fill-opacity='0.65'/%3E%3Ccircle cx='56' cy='106' r='2.6' fill='%231E1510' fill-opacity='0.7'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 96px 96px;
+  background-color: #E4B068;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none'%3E%3C!-- Rosette 1 --%3E%3Cpath d='M20 18c7-5 18-3 21 5 3 8-2 16-10 17-7 1-15-4-16-12-1-4 1-7 5-10z' fill='%23C86A19' fill-opacity='0.65'/%3E%3Cpath d='M18 15c4-3 10-4 15-2m9 5c4 5 4 12-1 17m-11 5c-6 1-13-3-15-9m-1-9c0-3 1-5 4-7' stroke='%231B120B' stroke-width='4.6' stroke-linecap='round'/%3E%3C!-- Rosette 2 --%3E%3Cpath d='M84 16c8-4 20 0 21 9 2 8-5 15-13 15-8 0-16-6-16-14 0-5 3-7 8-10z' fill='%23BF6214' fill-opacity='0.62'/%3E%3Cpath d='M81 14c6-4 14-4 19 0m7 9c0 7-5 13-11 15m-14-4c-4-4-5-10-1-15' stroke='%231B120B' stroke-width='5' stroke-linecap='round'/%3E%3C!-- Rosette 3 --%3E%3Cpath d='M134 46c7-3 16 2 16 11 0 7-7 13-14 12-7-1-13-7-12-14 1-4 4-7 10-9z' fill='%23C86A19' fill-opacity='0.62'/%3E%3Cpath d='M131 44c5-3 11-2 16 3m3 11c-1 6-6 10-12 10m-12-7c-3-4-2-9 1-14' stroke='%231B120B' stroke-width='4.5' stroke-linecap='round'/%3E%3C!-- Rosette 4 --%3E%3Cpath d='M48 68c9-4 20 2 21 11 2 9-6 16-15 15-9-1-16-8-14-16 1-5 3-8 8-10z' fill='%23B85A10' fill-opacity='0.62'/%3E%3Cpath d='M45 66c6-4 14-3 20 3m5 11c-1 7-7 13-14 13m-15-6c-4-5-3-12 1-17' stroke='%231B120B' stroke-width='5.2' stroke-linecap='round'/%3E%3C!-- Rosette 5 --%3E%3Cpath d='M100 88c8-4 18 1 19 10 1 8-6 14-14 14-8-1-14-7-13-15 1-4 3-7 8-9z' fill='%23C86A19' fill-opacity='0.6'/%3E%3Cpath d='M97 86c5-3 13-3 18 2m4 11c-1 6-6 11-13 12m-13-5c-3-4-3-10 0-16' stroke='%231B120B' stroke-width='4.6' stroke-linecap='round'/%3E%3C!-- Rosette 6 --%3E%3Cpath d='M18 118c7-4 17-1 19 8 2 8-4 15-12 15-8 0-14-6-14-14 0-4 2-7 7-9z' fill='%23BF6214' fill-opacity='0.62'/%3E%3Cpath d='M15 116c5-3 12-3 17 1m5 10c-1 6-6 11-12 12m-12-6c-3-4-2-10 1-14' stroke='%231B120B' stroke-width='4.7' stroke-linecap='round'/%3E%3C!-- Rosette 7 --%3E%3Cpath d='M74 132c7-3 16 1 17 9 1 7-5 13-13 13-7 0-13-6-12-13 1-4 3-7 8-9z' fill='%23C86A19' fill-opacity='0.6'/%3E%3Cpath d='M71 130c5-3 11-2 16 2m4 9c-1 6-6 10-12 11m-12-5c-3-4-2-9 1-14' stroke='%231B120B' stroke-width='4.4' stroke-linecap='round'/%3E%3C!-- Rosette 8 --%3E%3Cpath d='M132 126c7-3 15 2 16 10 1 7-6 13-13 12-7-1-12-7-11-14 1-3 3-6 8-8z' fill='%23B85A10' fill-opacity='0.62'/%3E%3Cpath d='M129 124c5-3 11-2 15 2m4 10c-1 6-6 10-12 10m-11-6c-3-4-2-9 1-13' stroke='%231B120B' stroke-width='4.4' stroke-linecap='round'/%3E%3C!-- Organic solid spots between rosettes --%3E%3Cellipse cx='62' cy='40' rx='5' ry='3.8' transform='rotate(-22 62 40)' fill='%231B120B'/%3E%3Cellipse cx='120' cy='22' rx='4.5' ry='3.2' transform='rotate(18 120 22)' fill='%231B120B'/%3E%3Cellipse cx='16' cy='76' rx='5.2' ry='3.5' transform='rotate(28 16 76)' fill='%231B120B'/%3E%3Cellipse cx='84' cy='62' rx='4.4' ry='3.6' transform='rotate(-12 84 62)' fill='%231B120B'/%3E%3Cellipse cx='144' cy='94' rx='4.8' ry='3.5' transform='rotate(34 144 94)' fill='%231B120B'/%3E%3Cellipse cx='54' cy='112' rx='4.6' ry='3.4' transform='rotate(-28 54 112)' fill='%231B120B'/%3E%3Cellipse cx='112' cy='144' rx='4.5' ry='3.2' transform='rotate(14 112 144)' fill='%231B120B'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 136px 136px;
 }
 
+/* Softer warm leopard surface so foreground cards & text remain crystal-clear */
 .bg-leopard-subtle {
-  background-color: #FAF4E6;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' opacity='0.22'%3E%3Cpath d='M18 14c5-4 13-2 15 4 2 5-2 11-7 12-5 1-11-3-12-8-1-3 1-6 4-8z' fill='%23A86A28'/%3E%3Cpath d='M16 12c2-2 6-3 9-2m7 4c3 3 3 8 0 12m-8 4c-4 1-9-2-10-6' stroke='%231E1510' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M68 20c6-3 14 0 15 7 1 5-4 10-9 10-6 0-11-4-11-9 0-4 2-6 5-8z' fill='%23B47427'/%3E%3Cpath d='M66 19c4-3 9-3 13 0m5 7c0 5-3 9-8 10m-10-3c-3-3-3-7-1-11' stroke='%231E1510' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M42 66c7-3 14 1 15 8 1 6-5 12-11 11-6-1-11-6-10-12 1-3 3-6 6-7z' fill='%239C5E1F'/%3E%3Cpath d='M40 65c4-3 10-2 14 2m3 8c-1 5-5 9-10 9m-10-4c-3-4-2-9 1-12' stroke='%231E1510' stroke-width='3.3' stroke-linecap='round'/%3E%3Cpath d='M98 64c5-2 11 2 11 8 0 5-5 9-10 8-5-1-9-5-8-10 1-3 3-5 7-6z' fill='%23A86A28'/%3E%3Cpath d='M96 63c4-2 8-1 11 2m2 8c-1 4-5 7-9 7m-8-5c-2-3-1-7 1-10' stroke='%231E1510' stroke-width='3' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 110px 110px;
+  background-color: #F6E6CA;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' opacity='0.28'%3E%3Cpath d='M20 18c7-5 18-3 21 5 3 8-2 16-10 17-7 1-15-4-16-12-1-4 1-7 5-10z' fill='%23D97724'/%3E%3Cpath d='M18 15c4-3 10-4 15-2m9 5c4 5 4 12-1 17m-11 5c-6 1-13-3-15-9' stroke='%231B120B' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M84 16c8-4 20 0 21 9 2 8-5 15-13 15-8 0-16-6-16-14 0-5 3-7 8-10z' fill='%23C86A19'/%3E%3Cpath d='M81 14c6-4 14-4 19 0m7 9c0 7-5 13-11 15m-14-4c-4-4-5-10-1-15' stroke='%231B120B' stroke-width='4.4' stroke-linecap='round'/%3E%3Cpath d='M48 68c9-4 20 2 21 11 2 9-6 16-15 15-9-1-16-8-14-16 1-5 3-8 8-10z' fill='%23D97724'/%3E%3Cpath d='M45 66c6-4 14-3 20 3m5 11c-1 7-7 13-14 13m-15-6c-4-5-3-12 1-17' stroke='%231B120B' stroke-width='4.6' stroke-linecap='round'/%3E%3Cpath d='M116 96c8-4 18 1 19 10 1 8-6 14-14 14-8-1-14-7-13-15 1-4 3-7 8-9z' fill='%23C86A19'/%3E%3Cpath d='M113 94c5-3 13-3 18 2m4 11c-1 6-6 11-13 12m-13-5c-3-4-3-10 0-16' stroke='%231B120B' stroke-width='4.3' stroke-linecap='round'/%3E%3Cpath d='M22 122c7-4 17-1 19 8 2 8-4 15-12 15-8 0-14-6-14-14 0-4 2-7 7-9z' fill='%23D97724'/%3E%3Cpath d='M19 120c5-3 12-3 17 1m5 10c-1 6-6 11-12 12m-12-6c-3-4-2-10 1-14' stroke='%231B120B' stroke-width='4.2' stroke-linecap='round'/%3E%3Cellipse cx='64' cy='42' rx='4.4' ry='3.2' transform='rotate(-22 64 42)' fill='%231B120B'/%3E%3Cellipse cx='138' cy='44' rx='4.5' ry='3.2' transform='rotate(18 138 44)' fill='%231B120B'/%3E%3Cellipse cx='84' cy='128' rx='4.4' ry='3.2' transform='rotate(-12 84 128)' fill='%231B120B'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 148px 148px;
 }
 
 /* Smooth shimmer skeleton wave */
@@ -78,7 +81,7 @@
 .skeleton-shimmer {
   position: relative;
   overflow: hidden;
-  background-color: #EFE6D6;
+  background-color: #EEDEC3;
 }
 
 .skeleton-shimmer::after {
@@ -89,7 +92,7 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.7) 50%,
+    rgba(255, 250, 240, 0.75) 50%,
     transparent 100%
   );
   animation: shimmerSlide 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
@@ -104,14 +107,14 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(120, 90, 60, 0.2);
+  background: rgba(168, 102, 34, 0.26);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(120, 90, 60, 0.35);
+  background: rgba(168, 102, 34, 0.45);
 }
 
-/* Thermal receipt printing rules */
+/* Thermal receipt printing rules (auto height for unlimited order items) */
 @media print {
   body * {
     visibility: hidden !important;
@@ -127,6 +130,9 @@
     left: 0 !important;
     top: 0 !important;
     width: var(--receipt-width, 58mm) !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
     margin: 0 !important;
     padding: 4mm !important;
     background: #FFFFFF !important;

@@ -1,5 +1,6 @@
 import type {
   Category,
+  KioskOrder,
   MenuItem,
   OpenBill,
   PosDatabaseSnapshot,
@@ -8,6 +9,7 @@ import type {
 } from '../types/pos';
 import {
   DEFAULT_SETTINGS,
+  OFFICIAL_IG_URL,
   STARTER_CATEGORIES,
   STARTER_MENUS,
   STARTER_MENU_IMAGES,
@@ -40,42 +42,62 @@ function openIDB(): Promise<IDBDatabase> {
 
 export function createInitialSnapshot(): PosDatabaseSnapshot {
   return {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     categories: STARTER_CATEGORIES,
     menus: STARTER_MENUS,
     transactions: createStarterTransactions(),
     openBills: [],
+    kioskOrders: [],
+    queueCounter: 3,
     settings: DEFAULT_SETTINGS,
   };
 }
 
 function migrateSnapshot(raw: PosDatabaseSnapshot): PosDatabaseSnapshot {
+  const starterById = new Map(STARTER_MENUS.map((m) => [m.id, m]));
   const existingIds = new Set(raw.menus.map((m) => m.id));
-  const butterscotch = STARTER_MENUS.find((m) => m.id === 'menu-11');
-  const upgradedMenus = raw.menus.map((m) => {
-    if (m.id === 'menu-2' && m.name === 'Kopi Hitam Tubruk Heritage') {
-      const americanoStarter = STARTER_MENUS.find((s) => s.id === 'menu-2');
-      return americanoStarter ? { ...americanoStarter, imageUrl: m.imageUrl || americanoStarter.imageUrl } : m;
+  const butterscotch = starterById.get('menu-11');
+
+  const upgradedMenus: MenuItem[] = raw.menus.map((m) => {
+    const starter = starterById.get(m.id);
+    if (m.id === 'menu-2' && m.name === 'Kopi Hitam Tubruk Heritage' && starter) {
+      return { ...starter, imageUrl: m.imageUrl || starter.imageUrl };
     }
     const starterImg = STARTER_MENU_IMAGES[m.id];
-    if (!m.imageUrl && starterImg) {
-      return { ...m, imageUrl: starterImg };
-    }
-    return m;
+    return {
+      ...m,
+      imageUrl: m.imageUrl || starterImg,
+      isBestSeller: m.isBestSeller ?? starter?.isBestSeller ?? Boolean(m.isFeatured),
+      isNewMenu: m.isNewMenu ?? starter?.isNewMenu ?? false,
+    };
   });
 
   if (butterscotch && !existingIds.has('menu-11')) {
     upgradedMenus.splice(1, 0, butterscotch);
   }
 
+  const mergedSettings: StoreSettings = {
+    ...DEFAULT_SETTINGS,
+    ...raw.settings,
+    instagram:
+      !raw.settings?.instagram || raw.settings.instagram === '@kafetjapmacan'
+        ? '@tjapmacancoffee'
+        : raw.settings.instagram,
+    instagramUrl: raw.settings?.instagramUrl || OFFICIAL_IG_URL,
+    cashierList:
+      Array.isArray(raw.settings?.cashierList) && raw.settings.cashierList.length > 0
+        ? raw.settings.cashierList
+        : DEFAULT_SETTINGS.cashierList,
+  };
+
   return {
     ...raw,
+    version: 2,
     menus: upgradedMenus,
-    settings: {
-      ...DEFAULT_SETTINGS,
-      ...raw.settings,
-    },
+    kioskOrders: Array.isArray(raw.kioskOrders) ? raw.kioskOrders : [],
+    queueCounter: typeof raw.queueCounter === 'number' ? raw.queueCounter : 3,
+    settings: mergedSettings,
   };
 }
 
@@ -122,7 +144,7 @@ export async function saveSnapshot(snapshot: PosDatabaseSnapshot): Promise<void>
   try {
     localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(payload));
   } catch {
-    // Ignore quota warnings on localStorage if large images exist in IDB
+    // Ignore localStorage quota overflow if large custom photos exist
   }
 
   try {
@@ -135,7 +157,7 @@ export async function saveSnapshot(snapshot: PosDatabaseSnapshot): Promise<void>
       req.onerror = () => reject(req.error);
     });
   } catch {
-    // IndexedDB unavailable, localStorage already attempted
+    // IndexedDB unavailable
   }
 }
 
@@ -217,6 +239,8 @@ export function downloadTransactionsCSV(transactions: Transaction[], filename: s
   const headers = [
     'No Struk',
     'Tanggal',
+    'Sumber',
+    'Kasir',
     'Tipe',
     'Meja/Pelanggan',
     'Metode Bayar',
@@ -237,8 +261,10 @@ export function downloadTransactionsCSV(transactions: Transaction[], filename: s
     return [
       tx.receiptNo,
       formatDateTimeID(tx.createdAt),
+      tx.source === 'kiosk' ? 'KIOSK' : 'KASIR',
+      `"${(tx.cashierName || '').replace(/"/g, '""')}"`,
       tx.orderType,
-      tx.tableOrCustomer,
+      `"${(tx.tableOrCustomer || '').replace(/"/g, '""')}"`,
       tx.paymentMethod.toUpperCase(),
       tx.subtotal,
       tx.discountAmount,
@@ -261,4 +287,4 @@ export function downloadTransactionsCSV(transactions: Transaction[], filename: s
   URL.revokeObjectURL(url);
 }
 
-export type { Category, MenuItem, OpenBill, StoreSettings, Transaction };
+export type { Category, KioskOrder, MenuItem, OpenBill, StoreSettings, Transaction };

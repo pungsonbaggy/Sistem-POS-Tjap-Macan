@@ -5,6 +5,9 @@ import latteImg from '../assets/menu/latte.jpg';
 import matchaImg from '../assets/menu/matcha.jpg';
 import kopiSusuImg from '../assets/menu/kopi-susu-macan.jpg';
 
+export const OFFICIAL_IG_URL =
+  'https://www.instagram.com/tjapmacancoffee?gwpx=ZDNlZDc0MzIxNw==';
+
 export const STARTER_MENU_IMAGES: Record<string, string> = {
   'menu-1': kopiSusuImg,
   'menu-2': americanoImg,
@@ -18,20 +21,26 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   tagline: 'Kopi Heritage & Sajian Hangat',
   address: 'Jl. Macan Raya No. 88, Kota Anda',
   phone: '0812-3456-7890',
-  instagram: '@kafetjapmacan',
-  receiptFooter: 'Terima kasih sudah singgah di Kafe Tjap Macan!\nSampai jumpa di tegukan berikutnya.',
-  cashierName: 'Kasir Utama',
+  instagram: '@tjapmacancoffee',
+  instagramUrl: OFFICIAL_IG_URL,
+  receiptFooter:
+    'Terima kasih sudah singgah di Kafe Tjap Macan!\nFollow @tjapmacancoffee untuk promo & menu baru.',
+  cashierName: 'Romsi (Shift Pagi)',
+  cashierList: ['Romsi (Shift Pagi)', 'Dina (Shift Sore)', 'Kasir Utama'],
   taxEnabled: false,
   taxPercent: 10,
   serviceEnabled: false,
   servicePercent: 5,
   printerWidth: '58mm',
   qrisImageUrl: '',
+  qrisStaticString: '',
   dailyTarget: 2500000,
   openHours: 'Setiap Hari • 08:00 – 22:00 WIB',
   whatsappOrder: '6281234567890',
   cashierPinEnabled: false,
   cashierPin: '1234',
+  supabaseUrl: '',
+  supabaseAnonKey: '',
 };
 
 export const STARTER_CATEGORIES: Category[] = [
@@ -51,6 +60,8 @@ export const STARTER_MENUS: MenuItem[] = [
     imageUrl: kopiSusuImg,
     available: true,
     isFeatured: true,
+    isBestSeller: true,
+    isNewMenu: false,
     variants: [
       { id: 'v-ice', name: 'Ice', priceDelta: 0 },
       { id: 'v-hot', name: 'Hot', priceDelta: 0 },
@@ -67,6 +78,8 @@ export const STARTER_MENUS: MenuItem[] = [
     imageUrl: butterscotchImg,
     available: true,
     isFeatured: true,
+    isBestSeller: true,
+    isNewMenu: true,
     variants: [
       { id: 'v-ice', name: 'Ice', priceDelta: 0 },
       { id: 'v-oat', name: 'Ice Oat Milk', priceDelta: 6000 },
@@ -82,6 +95,8 @@ export const STARTER_MENUS: MenuItem[] = [
     imageUrl: americanoImg,
     available: true,
     isFeatured: false,
+    isBestSeller: true,
+    isNewMenu: false,
     variants: [
       { id: 'v-ice', name: 'Ice', priceDelta: 0 },
       { id: 'v-hot', name: 'Hot', priceDelta: 0 },
@@ -97,6 +112,8 @@ export const STARTER_MENUS: MenuItem[] = [
     imageUrl: latteImg,
     available: true,
     isFeatured: false,
+    isBestSeller: false,
+    isNewMenu: false,
     variants: [
       { id: 'v-hot', name: 'Hot', priceDelta: 0 },
       { id: 'v-ice', name: 'Ice', priceDelta: 2000 },
@@ -112,6 +129,8 @@ export const STARTER_MENUS: MenuItem[] = [
     imageUrl: matchaImg,
     available: true,
     isFeatured: true,
+    isBestSeller: true,
+    isNewMenu: true,
     variants: [
       { id: 'v-ice', name: 'Ice', priceDelta: 0 },
       { id: 'v-hot', name: 'Hot', priceDelta: 0 },
@@ -127,6 +146,8 @@ export const STARTER_MENUS: MenuItem[] = [
     description: 'Dark cocoa pekat dengan kayu manis dan krimer lembut.',
     available: true,
     isFeatured: false,
+    isBestSeller: false,
+    isNewMenu: true,
     variants: [
       { id: 'v-hot', name: 'Hot', priceDelta: 0 },
       { id: 'v-ice', name: 'Ice', priceDelta: 2000 },
@@ -141,6 +162,8 @@ export const STARTER_MENUS: MenuItem[] = [
     description: 'Teh hitam pekat ditarik berbusa lembut ala kopitiam klasik.',
     available: true,
     isFeatured: false,
+    isBestSeller: false,
+    isNewMenu: false,
     variants: [
       { id: 'v-ice', name: 'Ice', priceDelta: 0 },
       { id: 'v-hot', name: 'Hot', priceDelta: 0 },
@@ -155,6 +178,8 @@ export const STARTER_MENUS: MenuItem[] = [
     description: 'Nasi goreng rempah asap dengan ayam suwir, telur mata sapi, dan acar segar.',
     available: true,
     isFeatured: true,
+    isBestSeller: true,
+    isNewMenu: false,
     variants: [
       { id: 'v-sedang', name: 'Pedas Sedang', priceDelta: 0 },
       { id: 'v-tidak', name: 'Tidak Pedas', priceDelta: 0 },
@@ -170,6 +195,8 @@ export const STARTER_MENUS: MenuItem[] = [
     description: 'Mie kenyal racikan sendiri dengan topping ayam kecap jamur & pangsit goreng.',
     available: true,
     isFeatured: false,
+    isBestSeller: false,
+    isNewMenu: false,
     variants: [
       { id: 'v-ori', name: 'Original', priceDelta: 0 },
       { id: 'v-yamin', name: 'Yamin Manis', priceDelta: 0 },
@@ -184,6 +211,8 @@ export const STARTER_MENUS: MenuItem[] = [
     description: 'Roti tebal panggang renyah dengan selai srikaya pandan dan butter dingin.',
     available: true,
     isFeatured: true,
+    isBestSeller: true,
+    isNewMenu: false,
     variants: [
       { id: 'v-ori', name: 'Klasik', priceDelta: 0 },
       { id: 'v-keju', name: '+ Keju Parut', priceDelta: 4000 },
@@ -198,6 +227,8 @@ export const STARTER_MENUS: MenuItem[] = [
     description: 'Pisang kepok krispi disiram saus karamel gula aren & taburan wijen.',
     available: true,
     isFeatured: false,
+    isBestSeller: false,
+    isNewMenu: true,
     variants: [],
     createdAt: '2026-12-01T08:45:00.000Z',
   },
@@ -230,7 +261,8 @@ export function createStarterTransactions(): Transaction[] {
       paymentMethod: 'qris',
       amountPaid: 70000,
       changeAmount: 0,
-      cashierName: 'Kasir Utama',
+      cashierName: 'Romsi (Shift Pagi)',
+      source: 'cashier',
     },
     {
       id: 'tx-demo-2',
@@ -250,7 +282,9 @@ export function createStarterTransactions(): Transaction[] {
       paymentMethod: 'cash',
       amountPaid: 100000,
       changeAmount: 21000,
-      cashierName: 'Kasir Utama',
+      cashierName: 'Romsi (Shift Pagi)',
+      source: 'kiosk',
+      queueNo: 'A01',
     },
     {
       id: 'tx-demo-3',
@@ -270,7 +304,8 @@ export function createStarterTransactions(): Transaction[] {
       paymentMethod: 'qris',
       amountPaid: 128000,
       changeAmount: 0,
-      cashierName: 'Kasir Utama',
+      cashierName: 'Dina (Shift Sore)',
+      source: 'cashier',
     },
     {
       id: 'tx-demo-4',
@@ -290,7 +325,8 @@ export function createStarterTransactions(): Transaction[] {
       paymentMethod: 'transfer',
       amountPaid: 140000,
       changeAmount: 0,
-      cashierName: 'Kasir Utama',
+      cashierName: 'Dina (Shift Sore)',
+      source: 'cashier',
     },
     {
       id: 'tx-demo-5',
@@ -310,7 +346,8 @@ export function createStarterTransactions(): Transaction[] {
       paymentMethod: 'cash',
       amountPaid: 120000,
       changeAmount: 12000,
-      cashierName: 'Kasir Utama',
+      cashierName: 'Romsi (Shift Pagi)',
+      source: 'cashier',
     },
     {
       id: 'tx-demo-6',
@@ -329,7 +366,9 @@ export function createStarterTransactions(): Transaction[] {
       paymentMethod: 'qris',
       amountPaid: 120000,
       changeAmount: 0,
-      cashierName: 'Kasir Utama',
+      cashierName: 'Dina (Shift Sore)',
+      source: 'kiosk',
+      queueNo: 'A02',
     },
     {
       id: 'tx-demo-7',
@@ -349,7 +388,8 @@ export function createStarterTransactions(): Transaction[] {
       paymentMethod: 'card',
       amountPaid: 82000,
       changeAmount: 0,
-      cashierName: 'Kasir Utama',
+      cashierName: 'Romsi (Shift Pagi)',
+      source: 'cashier',
     },
     {
       id: 'tx-demo-8',
@@ -369,7 +409,8 @@ export function createStarterTransactions(): Transaction[] {
       paymentMethod: 'qris',
       amountPaid: 164000,
       changeAmount: 0,
-      cashierName: 'Kasir Utama',
+      cashierName: 'Romsi (Shift Pagi)',
+      source: 'cashier',
     },
     {
       id: 'tx-demo-9',
@@ -389,7 +430,8 @@ export function createStarterTransactions(): Transaction[] {
       paymentMethod: 'cash',
       amountPaid: 110000,
       changeAmount: 6000,
-      cashierName: 'Kasir Utama',
+      cashierName: 'Dina (Shift Sore)',
+      source: 'cashier',
     },
   ];
 }
