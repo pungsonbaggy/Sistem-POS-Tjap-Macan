@@ -17,14 +17,14 @@ export const STARTER_MENU_IMAGES: Record<string, string> = {
 };
 
 export const DEFAULT_SETTINGS: StoreSettings = {
-  storeName: 'Kafe Tjap Macan',
+  storeName: 'Tjap Macan',
   tagline: 'Kopi Heritage & Sajian Hangat',
   address: 'Jl. Macan Raya No. 88, Kota Anda',
   phone: '0812-3456-7890',
   instagram: '@tjapmacancoffee',
   instagramUrl: OFFICIAL_IG_URL,
   receiptFooter:
-    'Terima kasih sudah singgah di Kafe Tjap Macan!\nFollow @tjapmacancoffee untuk promo & menu baru.',
+    'Terima kasih sudah singgah di Tjap Macan!\nFollow @tjapmacancoffee untuk promo & menu baru.',
   cashierName: 'Romsi (Shift Pagi)',
   cashierList: ['Romsi (Shift Pagi)', 'Dina (Shift Sore)', 'Kasir Utama'],
   taxEnabled: false,
@@ -39,15 +39,17 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   whatsappOrder: '6281234567890',
   cashierPinEnabled: false,
   cashierPin: '1234',
+  adminEmail: 'admin@tjapmacan.com',
+  adminPassword: 'macan2026',
   supabaseUrl: '',
   supabaseAnonKey: '',
 };
 
 export const STARTER_CATEGORIES: Category[] = [
-  { id: 'cat-kopi', name: 'Kopi Tjap Macan', emoji: '☕', order: 1 },
-  { id: 'cat-nonkopi', name: 'Non-Kopi', emoji: '🍵', order: 2 },
-  { id: 'cat-makanan', name: 'Makanan Berat', emoji: '🍛', order: 3 },
-  { id: 'cat-snack', name: 'Kudapan & Roti', emoji: '🥐', order: 4 },
+  { id: 'cat-kopi', name: 'Kopi Tjap Macan', emoji: '', order: 1 },
+  { id: 'cat-nonkopi', name: 'Non-Kopi', emoji: '', order: 2 },
+  { id: 'cat-makanan', name: 'Makanan Berat', emoji: '', order: 3 },
+  { id: 'cat-snack', name: 'Kudapan & Roti', emoji: '', order: 4 },
 ];
 
 export const STARTER_MENUS: MenuItem[] = [
@@ -105,7 +107,7 @@ export const STARTER_MENUS: MenuItem[] = [
   },
   {
     id: 'menu-3',
-    name: 'Caffè Latte Klasik',
+    name: 'Latte Klasik',
     categoryId: 'cat-kopi',
     price: 26000,
     description: 'Double ristretto lembut berpadu microfoam susu hangat yang creamy.',
@@ -335,7 +337,7 @@ export function createStarterTransactions(): Transaction[] {
       orderType: 'dine-in',
       tableOrCustomer: 'Meja 07',
       items: [
-        { cartKey: 'k9', menuId: 'menu-3', name: 'Caffè Latte Klasik', unitPrice: 28000, qty: 2, variantName: 'Ice' },
+        { cartKey: 'k9', menuId: 'menu-3', name: 'Latte Klasik', unitPrice: 28000, qty: 2, variantName: 'Ice' },
         { cartKey: 'k10', menuId: 'menu-9', name: 'Roti Bakar Srikaya Mentega', unitPrice: 26000, qty: 2, variantName: '+ Keju Parut' },
       ],
       subtotal: 108000,

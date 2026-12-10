@@ -80,7 +80,7 @@ export function ReceiptModal({ transaction, settings, onClose, justPaid = false 
                 <div className="flex flex-col items-center text-center border-b border-dashed border-neutral-300 pb-3.5">
                   <img
                     src={tjapMacanLogo}
-                    alt="Logo Kafe Tjap Macan"
+                    alt="Logo Tjap Macan"
                     className="h-16 w-16 rounded-full object-cover border-2 border-[#D97724]/35 mb-2"
                   />
                   <p className="font-heritage text-base font-bold leading-tight">{settings.storeName}</p>

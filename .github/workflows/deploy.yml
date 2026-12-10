@@ -1,4 +1,4 @@
-name: Deploy Kafe Tjap Macan POS to GitHub Pages
+name: Deploy Tjap Macan POS to GitHub Pages
 
 on:
   push:

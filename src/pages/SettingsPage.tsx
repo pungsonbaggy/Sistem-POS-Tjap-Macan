@@ -4,14 +4,17 @@ import {
   DatabaseBackup,
   HelpCircle,
   ImagePlus,
+  Lock,
   QrCode,
   RotateCcw,
   Save,
+  ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react';
 import type { PosDatabaseSnapshot, StoreSettings } from '../types/pos';
-import { compressImageFile, downloadJSON } from '../lib/storage';
+import { buildAppUrl, compressImageFile, downloadJSON } from '../lib/storage';
+import { isFirebaseConfigured } from '../lib/firebase';
 import { InteractiveCard } from '../components/InteractiveCard';
 
 interface SettingsPageProps {
@@ -31,6 +34,7 @@ export function SettingsPage({
   onClearTransactions,
   onResetDemo,
 }: SettingsPageProps) {
+  const firebaseActive = isFirebaseConfigured();
   const [form, setForm] = useState<StoreSettings>(settings);
   const [cashierListText, setCashierListText] = useState(
     (settings.cashierList ?? []).join(', ')
@@ -75,14 +79,18 @@ export function SettingsPage({
     }
   };
 
+  const adminUrl = buildAppUrl({ mode: 'admin' });
+  const kioskUrl = buildAppUrl({ mode: 'kiosk' });
+  const katalogUrl = buildAppUrl({ view: 'katalog' });
+
   return (
     <div className="space-y-6 pb-8">
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1D140E]">
-          Pengaturan Kafe, QRIS Dinamis &amp; Cadangan Data
+          Pengaturan Tjap Macan, QRIS &amp; Keamanan Admin
         </h1>
         <p className="text-sm text-[#624D3C]">
-          Atur identitas struk, string QRIS Dinamis EMVCo, daftar kasir shift, link IG resmi, dan backup iPad.
+          Atur identitas struk, login admin, string QRIS Dinamis EMVCo, daftar kasir shift, dan backup data.
         </p>
       </div>
 
@@ -96,7 +104,7 @@ export function SettingsPage({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-[#1D140E] mb-1">Nama Kafe</label>
+                <label className="block text-xs font-bold text-[#1D140E] mb-1">Nama Gerai</label>
                 <input
                   type="text"
                   value={form.storeName}
@@ -128,7 +136,7 @@ export function SettingsPage({
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-[#1D140E] mb-1">Alamat Kafe</label>
+                <label className="block text-xs font-bold text-[#1D140E] mb-1">Alamat Gerai</label>
                 <input
                   type="text"
                   value={form.address}
@@ -213,7 +221,7 @@ export function SettingsPage({
               </div>
             </div>
 
-            {/* Tax, Service & Cashier PIN */}
+            {/* Tax, Service & Local Admin Credentials */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[#8A5624]/12 pt-4">
               <div className="rounded-2xl bg-[#FAF2E2]/70 p-3.5 space-y-2">
                 <label className="flex items-center justify-between text-xs font-bold text-[#1D140E] cursor-pointer">
@@ -253,31 +261,30 @@ export function SettingsPage({
                 />
               </div>
 
-              <div className="rounded-2xl bg-[#FAF2E2]/70 p-3.5 space-y-2 sm:col-span-2">
-                <label className="flex items-center justify-between text-xs font-bold text-[#1D140E] cursor-pointer">
-                  <span>Kunci PIN Admin Kasir (Pisahkan dari Kiosk &amp; Katalog IG)</span>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form.cashierPinEnabled)}
-                    onChange={(e) => setForm({ ...form, cashierPinEnabled: e.target.checked })}
-                    className="accent-[#C81D1D] h-4 w-4"
-                  />
-                </label>
-                <div className="flex flex-wrap items-center gap-3">
-                  <input
-                    type="password"
-                    maxLength={6}
-                    disabled={!form.cashierPinEnabled}
-                    value={form.cashierPin || ''}
-                    onChange={(e) => setForm({ ...form, cashierPin: e.target.value })}
-                    placeholder="PIN (mis. 1234)"
-                    className="w-40 rounded-lg border border-[#8A5624]/18 bg-white px-3 py-1.5 font-num text-xs disabled:opacity-50"
-                  />
-                  <span className="text-[11px] text-[#624D3C]">
-                    Jika aktif, hanya Mode Admin Kasir yang dikunci PIN; Kiosk &amp; Katalog IG tetap terbuka.
-                  </span>
+              {!firebaseActive && (
+                <div className="rounded-2xl bg-[#FAF2E2]/70 p-4 space-y-2.5 sm:col-span-2">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#1D140E]">
+                    <Lock className="h-3.5 w-3.5 text-[#C81D1D]" />
+                    <span>Akun Login Admin Lokal</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="email"
+                      value={form.adminEmail || ''}
+                      onChange={(e) => setForm({ ...form, adminEmail: e.target.value })}
+                      placeholder="Email Admin"
+                      className="rounded-lg border border-[#8A5624]/18 bg-white px-3 py-1.5 text-xs"
+                    />
+                    <input
+                      type="password"
+                      value={form.adminPassword || ''}
+                      onChange={(e) => setForm({ ...form, adminPassword: e.target.value })}
+                      placeholder="Kata Sandi Admin"
+                      className="rounded-lg border border-[#8A5624]/18 bg-white px-3 py-1.5 text-xs"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <div>
@@ -311,25 +318,48 @@ export function SettingsPage({
           </InteractiveCard>
         </form>
 
-        {/* Right: Dynamic EMVCo QRIS String, Backup & Guide */}
+        {/* Right: Firebase Status, Dynamic QRIS, Backup & 3 URLs */}
         <div className="lg:col-span-5 space-y-5">
+          <InteractiveCard className="p-5 space-y-2.5 border-emerald-600/20">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-emerald-700" />
+                <h2 className="text-sm font-extrabold text-[#1D140E]">Status Firebase Cloud</h2>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                  firebaseActive
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {firebaseActive ? 'Terhubung' : 'Mode Lokal'}
+              </span>
+            </div>
+            <p className="text-xs text-[#624D3C] leading-relaxed">
+              {firebaseActive
+                ? 'Firebase Auth & Cloud Firestore aktif. Pesanan dari Kiosk langsung tersinkron lintas perangkat dan Admin dilindungi Firestore Security Rules.'
+                : 'Aplikasi berjalan normal dengan IndexedDB + sinkronisasi 2-tab lokal. Isi variabel VITE_FIREBASE_* di .env.local atau Environment Vercel untuk mengaktifkan sinkronisasi Cloud Firestore lintas perangkat.'}
+            </p>
+          </InteractiveCard>
+
           <InteractiveCard className="p-5 space-y-3 border-[#D97724]/30">
             <div className="flex items-center gap-2">
               <QrCode className="h-4 w-4 text-[#D97724]" />
               <h2 className="text-sm font-extrabold text-[#1D140E]">
-                QRIS Dinamis EMVCo (Untuk Kiosk &amp; Kasir)
+                QRIS Dinamis EMVCo (Kiosk &amp; Kasir)
               </h2>
             </div>
             <p className="text-xs text-[#624D3C] leading-relaxed">
-              Scan stiker QRIS resmi usahamu (GoPay Merchant / BCA / BRI / Dana Bisnis) pakai
-              aplikasi QR Reader untuk mendapatkan teks berawalan <code className="font-bold">000201...</code>,
-              lalu tempel di sini. Kiosk otomatis mengubahnya jadi <strong>QRIS Dinamis sesuai nominal total!</strong>
+              Tempel string QRIS statis resmi (awalan <code className="font-bold">000201...</code>)
+              dari GoPay Merchant / BCA / BRI / Dana Bisnis agar Kiosk otomatis menghasilkan QR
+              nominal terkunci sesuai total belanja.
             </p>
             <textarea
               rows={3}
               value={form.qrisStaticString || ''}
               onChange={(e) => setForm({ ...form, qrisStaticString: e.target.value })}
-              placeholder="Tempel string QRIS statis milikmu (000201010211...5802ID...6304XXXX) — kosongkan jika ingin coba mode simulasi"
+              placeholder="000201010211...5802ID...6304XXXX"
               className="w-full rounded-xl border border-[#8A5624]/20 bg-[#FAF2E2]/55 p-3 text-[11px] font-mono text-[#1D140E] focus:border-[#D97724] focus:outline-none"
             />
             <div className="flex flex-wrap items-center gap-2">
@@ -342,7 +372,7 @@ export function SettingsPage({
               </button>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#8A5624]/22 bg-white px-3.5 py-2 text-xs font-bold text-[#1D140E] hover:bg-[#FAF2E2]">
                 <ImagePlus className="h-3.5 w-3.5 text-[#C81D1D]" />
-                <span>Atau Upload Foto QRIS</span>
+                <span>Upload Foto QRIS</span>
                 <input type="file" accept="image/*" onChange={handleQrisUpload} className="hidden" />
               </label>
             </div>
@@ -401,20 +431,20 @@ export function SettingsPage({
           </InteractiveCard>
 
           <InteractiveCard className="p-5 space-y-2.5 bg-leopard-subtle">
-            <div className="rounded-2xl bg-white/92 p-4 space-y-2">
+            <div className="rounded-2xl bg-white/94 p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <HelpCircle className="h-4 w-4 text-[#C81D1D]" />
-                <h2 className="text-sm font-extrabold text-[#1D140E]">3 Pintu Aplikasi Tjap Macan</h2>
+                <h2 className="text-sm font-extrabold text-[#1D140E]">Alamat Akses Tjap Macan</h2>
               </div>
-              <ul className="space-y-1.5 text-xs text-[#624D3C] list-disc pl-4">
+              <ul className="space-y-1.5 text-[11px] text-[#624D3C] break-all">
                 <li>
-                  <strong>Admin Kasir (URL utama):</strong> Dashboard, Mesin Kasir, Terima Notif Kiosk Cash/QRIS, Laporan.
+                  <strong>Admin (Login):</strong> <code>{adminUrl}</code>
                 </li>
                 <li>
-                  <strong>User Kiosk SOK (<code>?mode=kiosk</code>):</strong> Customer pilih menu sendiri, bayar QRIS dinamis atau Cash ke kasir.
+                  <strong>Kiosk Pelanggan:</strong> <code>{kioskUrl}</code>
                 </li>
                 <li>
-                  <strong>Katalog Bio IG (<code>?view=katalog</code>):</strong> Etalase publik ringan untuk dipasang di bio <strong>@tjapmacancoffee</strong>.
+                  <strong>Katalog Bio IG:</strong> <code>{katalogUrl}</code>
                 </li>
               </ul>
             </div>

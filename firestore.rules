@@ -1,0 +1,771 @@
+rules_version = '2';
+
+// =============================================================================
+// Tjap Macan POS & Self-Ordering Kiosk — Cloud Firestore Security Rules
+// =============================================================================
+//
+// Assumed Data Model
+// =============================================================================
+//
+// 1. Collection: admins
+//    Document ID: {uid} (Firebase Auth UID of a non-anonymous admin user)
+//    Access: Self-read or Admin read; First-admin bootstrap create (when
+//            public/bootstrap does not exist and caller is non-anonymous) or
+//            Admin create; Admin-only update/delete.
+//    Fields:
+//      - uid: string (optional, immutable, must equal {uid})
+//      - email: string (optional, valid email or empty, <= 254 chars)
+//      - name: string (optional, <= 120 chars)
+//      - displayName: string (optional, <= 120 chars)
+//      - role: string (optional, 'owner' | 'admin' | 'manager' | 'cashier')
+//      - createdAt: timestamp | ISO-8601 string (optional, immutable)
+//      - updatedAt: timestamp | ISO-8601 string (optional)
+//      - createdBy: string (optional, <= 128 chars)
+//      - addedBy: string (optional, <= 128 chars)
+//      - bootstrapped: bool (optional, immutable)
+//      - active: bool (optional)
+//
+// 2. Collection: public
+//    Document ID: bootstrap
+//    Access: Public read; single-use create by non-anonymous authenticated user
+//            when public/bootstrap does not yet exist (or by Admin); Admin-only
+//            update; client-side delete is permanently denied.
+//    Fields (NO PII / NO email allowed in this publicly readable marker):
+//      - bootstrapped: bool (optional, must be true)
+//      - initialized: bool (optional, must be true)
+//      - adminUid / ownerUid / uid / createdBy: string (optional, immutable,
+//        <= 128 chars, must equal request.auth.uid for non-admin bootstrap)
+//      - createdAt / bootstrappedAt: timestamp | ISO-8601 string (optional, immutable)
+//      - version: int (optional, 1..100)
+//
+//    Document ID: store
+//    Access: Public read (for Kiosk & Instagram Bio Catalog); Admin-only write.
+//    Fields (strictly public-safe storefront metadata — NO PINs, keys, or targets):
+//      - storeName: string (required, 1..120 chars)
+//      - tagline: string (optional, <= 200 chars)
+//      - address: string (optional, <= 300 chars)
+//      - phone: string (optional, <= 40 chars)
+//      - instagram: string (optional, <= 80 chars)
+//      - instagramUrl: string (optional, http(s) URL or empty, <= 300 chars)
+//      - receiptFooter: string (optional, <= 500 chars)
+//      - taxEnabled: bool (optional)
+//      - taxPercent: number (optional, 0..100)
+//      - serviceEnabled: bool (optional)
+//      - servicePercent: number (optional, 0..100)
+//      - qrisImageUrl: string (optional, valid image ref, <= 400000 chars)
+//      - qrisStaticString: string (optional, <= 1000 chars)
+//      - openHours: string (optional, <= 120 chars)
+//      - whatsappOrder: string (optional, <= 40 chars)
+//      - queueCounter: number (optional, 0..1000000)
+//      - createdAt / updatedAt: timestamp | ISO-8601 string (optional)
+//
+// 3. Collection: categories
+//    Document ID: {categoryId}
+//    Access: Public read (Kiosk & IG catalog); Admin-only create/update/delete.
+//    Fields:
+//      - id: string (optional, 1..100 chars)
+//      - name: string (required, 1..80 chars)
+//      - emoji: string (optional, 0..16 chars)
+//      - order: number (required, 0..10000)
+//      - createdAt: timestamp | ISO-8601 string (optional, immutable)
+//      - updatedAt: timestamp | ISO-8601 string (optional)
+//
+// 4. Collection: menus
+//    Document ID: {menuId}
+//    Access: Public read (Kiosk & IG catalog); Admin-only create/update/delete.
+//    Fields:
+//      - id: string (optional, 1..100 chars)
+//      - name: string (required, 1..120 chars)
+//      - categoryId: string (required, 0..100 chars)
+//      - price: number (required, 0..100000000)
+//      - description: string (required, 0..500 chars)
+//      - imageUrl: string | null (optional, valid image ref, <= 400000 chars)
+//      - available: bool (required)
+//      - isFeatured / isBestSeller / isNewMenu: bool | null (optional)
+//      - variants: list<MenuVariant> (required, <= 20 items)
+//      - createdAt: timestamp | ISO-8601 string (required)
+//      - updatedAt: timestamp | ISO-8601 string (optional)
+//
+// 5. Collection: kioskOrders
+//    Document ID: {orderId}
+//    Access:
+//      - get / list: Admin OR owner (resource.data.customerUid == request.auth.uid)
+//      - create: Any authenticated user (including Anonymous Auth on Kiosk) with
+//                strict schema validation and waiting status only.
+//      - update / delete: Admin ONLY (with valid status transition & immutable order fields).
+//    Fields:
+//      - id: string (optional, 1..100 chars)
+//      - customerUid: string (required, immutable, must equal request.auth.uid on create)
+//      - queueNo: string (required, immutable, 1..20 chars)
+//      - createdAt: timestamp | ISO-8601 string (required, immutable)
+//      - updatedAt: timestamp | ISO-8601 string (optional)
+//      - orderType: string (required, immutable, 'dine-in' | 'takeaway')
+//      - customerName: string (required, 1..80 chars)
+//      - tableNo: string | null (optional, 0..30 chars)
+//      - items: list<CartItem> (required, immutable, 1..50 items)
+//      - subtotal: number (required, immutable, 0..100000000)
+//      - taxAmount: number (required, immutable, 0..100000000)
+//      - serviceAmount: number (required, immutable, 0..100000000)
+//      - total: number (required, immutable, > 0 && <= 100000000, matches sum)
+//      - paymentMethod: string (required, immutable, 'cash' | 'qris')
+//      - status: string (required; create: 'waiting_cash' | 'waiting_qris' matching
+//                paymentMethod; update: valid state transition to 'paid',
+//                'completed', or 'cancelled')
+//      - handledByCashier: string | null (admin update only, <= 100 chars)
+//      - receiptNo: string | null (admin update only, <= 40 chars)
+//      - amountPaid: number | null (admin update only, 0..1000000000)
+//      - changeAmount: number | null (admin update only, 0..1000000000)
+//
+// 6. Collection: transactions
+//    Document ID: {txId}
+//    Access: Admin ONLY (read, create, update, delete).
+//    Fields: Full POS / settled Kiosk transaction record with strict bounds.
+//
+// 7. Collection: openBills
+//    Document ID: {billId}
+//    Access: Admin ONLY (read, create, update, delete).
+//    Fields: Open/parked cashier bills with strict bounds.
+//
+// 8. Collection: privateSettings
+//    Document ID: {docId}
+//    Access: Admin ONLY (read, create, update, delete).
+//    Fields: Private operational settings (cashier PIN, daily revenue target,
+//            shift cashier roster, printer width, internal integration config).
+//
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Core Auth & Role Helper Functions
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Explicitly rejects unauthenticated and Firebase Anonymous Auth users.
+    function isNonAnonymous() {
+      return isAuthenticated() &&
+        'firebase' in request.auth.token &&
+        'sign_in_provider' in request.auth.token.firebase &&
+        request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Trusted custom claim admin check (non-anonymous only).
+    function hasAdminClaim() {
+      return isNonAnonymous() &&
+        'admin' in request.auth.token &&
+        request.auth.token.admin == true;
+    }
+
+    // Firestore-backed admin roster check (non-anonymous only).
+    function hasAdminDoc() {
+      return isNonAnonymous() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Admin authority: requires authenticated, non-anonymous user with either
+    // custom claim `admin == true` OR an existing `admins/{uid}` document.
+    function isAdmin() {
+      return hasAdminClaim() || hasAdminDoc();
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() &&
+        'uid' in resource.data &&
+        request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        ('uid' in resource.data && request.resource.data.uid == resource.data.uid);
+    }
+
+    // =========================================================================
+    // Generic Schema & Type Validation Helper Functions
+    // =========================================================================
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidMap(mapData, allowedKeys) {
+      return mapData is map && mapData.keys().hasOnly(allowedKeys);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Ensures an optional field cannot be modified or removed once set.
+    function isImmutableIfPresent(field) {
+      return !(field in resource.data) ||
+        (field in request.resource.data &&
+         request.resource.data[field] == resource.data[field]);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalNullableString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNullableBool(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        data[field] is bool;
+    }
+
+    function isValidOptionalNullableNumber(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is number &&
+         data[field] >= minVal &&
+         data[field] <= maxVal);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 500 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidOptionalNullableUrl(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string &&
+         data[field].size() <= maxLen &&
+         (data[field] == '' || isValidUrl(data[field])));
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validates ISO-8601 timestamp string format (with double-escaped digits).
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() >= 19 &&
+        dateStr.size() <= 40 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp || isValidDateString(val);
+    }
+
+    function isValidOptionalNullableTimestamp(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        isValidTimestamp(data[field]);
+    }
+
+    // Validates newly created timestamps: allows serverTimestamp() (== request.time),
+    // recent Firestore Timestamp within a small clock-skew window, or ISO-8601 string.
+    function isValidCreateTimestamp(val) {
+      return (val is timestamp &&
+              (val == request.time ||
+               (val > request.time - duration.value(5, 'm') &&
+                val <= request.time + duration.value(1, 'm')))) ||
+        isValidDateString(val);
+    }
+
+    // Validates image references: http(s) URL, compressed raster data URL
+    // (no SVG/HTML XSS), or safe local Vite asset path ('/' or './', no '..' traversal).
+    function isValidImageRef(val) {
+      return val == null ||
+        (val is string &&
+         val.size() <= 400000 &&
+         (val == '' ||
+          val.matches("^https://.*") ||
+          val.matches("^http://.*") ||
+          val.matches("^data:image/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$") ||
+          ((val.matches("^/[A-Za-z0-9_./%-]+$") || val.matches("^\\./[A-Za-z0-9_./%-]+$")) &&
+           !val.matches(".*\\.\\..*"))));
+    }
+
+    function isValidOptionalImageRef(data, field) {
+      return !(field in data) || isValidImageRef(data[field]);
+    }
+
+    // =========================================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // =========================================================================
+
+    function isValidAdminDoc(data, docUid) {
+      return data.size() > 0 &&
+        hasOnlyAllowedFields([
+          'uid', 'email', 'name', 'displayName', 'role',
+          'createdAt', 'updatedAt', 'createdBy', 'addedBy',
+          'bootstrapped', 'active'
+        ]) &&
+        (!('uid' in data) || (data.uid is string && data.uid == docUid)) &&
+        (!('email' in data) || data.email == null || data.email == '' || isValidEmail(data.email)) &&
+        isValidOptionalNullableString(data, 'name', 0, 120) &&
+        isValidOptionalNullableString(data, 'displayName', 0, 120) &&
+        (!('role' in data) || (data.role is string && data.role in ['owner', 'admin', 'manager', 'cashier'])) &&
+        isValidOptionalNullableTimestamp(data, 'createdAt') &&
+        isValidOptionalNullableTimestamp(data, 'updatedAt') &&
+        isValidOptionalNullableString(data, 'createdBy', 0, 128) &&
+        isValidOptionalNullableString(data, 'addedBy', 0, 128) &&
+        isValidOptionalNullableBool(data, 'bootstrapped') &&
+        isValidOptionalNullableBool(data, 'active');
+    }
+
+    // Public bootstrap marker: strictly forbids PII (no email/phone fields).
+    function isValidBootstrapDoc(data) {
+      return data.size() > 0 &&
+        hasOnlyAllowedFields([
+          'bootstrapped', 'initialized', 'locked',
+          'adminUid', 'ownerUid', 'firstAdminUid', 'uid',
+          'createdBy', 'initializedBy', 'createdAt', 'bootstrappedAt', 'version'
+        ]) &&
+        (!('bootstrapped' in data) || (data.bootstrapped is bool && data.bootstrapped == true)) &&
+        (!('initialized' in data) || (data.initialized is bool && data.initialized == true)) &&
+        (!('locked' in data) || (data.locked is bool && data.locked == true)) &&
+        (!('adminUid' in data) || (data.adminUid is string && data.adminUid.size() > 0 && data.adminUid.size() <= 128 && (isAdmin() || data.adminUid == request.auth.uid))) &&
+        (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128 && (isAdmin() || data.ownerUid == request.auth.uid))) &&
+        (!('firstAdminUid' in data) || (data.firstAdminUid is string && data.firstAdminUid.size() > 0 && data.firstAdminUid.size() <= 128 && (isAdmin() || data.firstAdminUid == request.auth.uid))) &&
+        (!('uid' in data) || (data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 && (isAdmin() || data.uid == request.auth.uid))) &&
+        (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128 && (isAdmin() || data.createdBy == request.auth.uid))) &&
+        (!('initializedBy' in data) || (data.initializedBy is string && data.initializedBy.size() > 0 && data.initializedBy.size() <= 128 && (isAdmin() || data.initializedBy == request.auth.uid))) &&
+        isValidOptionalNullableTimestamp(data, 'createdAt') &&
+        isValidOptionalNullableTimestamp(data, 'bootstrappedAt') &&
+        (!('version' in data) || (data.version is int && data.version >= 1 && data.version <= 100));
+    }
+
+    // Public storefront config: strictly excludes private fields (cashierPin,
+    // dailyTarget, supabaseAnonKey, internal cashier roster).
+    function isValidPublicStore(data) {
+      return hasRequiredFields(['storeName']) &&
+        hasOnlyAllowedFields([
+          'storeName', 'tagline', 'address', 'phone',
+          'instagram', 'instagramUrl', 'receiptFooter',
+          'taxEnabled', 'taxPercent', 'serviceEnabled', 'servicePercent',
+          'qrisImageUrl', 'qrisStaticString', 'openHours', 'whatsappOrder',
+          'queueCounter', 'createdAt', 'updatedAt'
+        ]) &&
+        validStringLength('storeName', 1, 120) &&
+        isValidOptionalNullableString(data, 'tagline', 0, 200) &&
+        isValidOptionalNullableString(data, 'address', 0, 300) &&
+        isValidOptionalNullableString(data, 'phone', 0, 40) &&
+        isValidOptionalNullableString(data, 'instagram', 0, 80) &&
+        isValidOptionalNullableUrl(data, 'instagramUrl', 300) &&
+        isValidOptionalNullableString(data, 'receiptFooter', 0, 500) &&
+        isValidOptionalNullableBool(data, 'taxEnabled') &&
+        isValidOptionalNullableNumber(data, 'taxPercent', 0, 100) &&
+        isValidOptionalNullableBool(data, 'serviceEnabled') &&
+        isValidOptionalNullableNumber(data, 'servicePercent', 0, 100) &&
+        isValidOptionalImageRef(data, 'qrisImageUrl') &&
+        isValidOptionalNullableString(data, 'qrisStaticString', 0, 1000) &&
+        isValidOptionalNullableString(data, 'openHours', 0, 120) &&
+        isValidOptionalNullableString(data, 'whatsappOrder', 0, 40) &&
+        isValidOptionalNullableNumber(data, 'queueCounter', 0, 1000000) &&
+        isValidOptionalNullableTimestamp(data, 'createdAt') &&
+        isValidOptionalNullableTimestamp(data, 'updatedAt');
+    }
+
+    function isValidCategory(data) {
+      return hasRequiredFields(['name', 'order']) &&
+        hasOnlyAllowedFields(['id', 'name', 'emoji', 'order', 'createdAt', 'updatedAt']) &&
+        isValidOptionalNullableString(data, 'id', 1, 100) &&
+        validStringLength('name', 1, 80) &&
+        isValidOptionalNullableString(data, 'emoji', 0, 16) &&
+        data.order is number && data.order >= 0 && data.order <= 10000 &&
+        isValidOptionalNullableTimestamp(data, 'createdAt') &&
+        isValidOptionalNullableTimestamp(data, 'updatedAt');
+    }
+
+    function isValidMenuVariant(v) {
+      return isValidMap(v, ['id', 'name', 'priceDelta']) &&
+        v.keys().hasAll(['name', 'priceDelta']) &&
+        isValidOptionalNullableString(v, 'id', 1, 80) &&
+        v.name is string && v.name.size() >= 1 && v.name.size() <= 80 &&
+        v.priceDelta is number && v.priceDelta >= -10000000 && v.priceDelta <= 100000000;
+    }
+
+    function isValidMenu(data) {
+      return hasRequiredFields(['name', 'categoryId', 'price', 'description', 'available', 'variants', 'createdAt']) &&
+        hasOnlyAllowedFields([
+          'id', 'name', 'categoryId', 'price', 'description', 'imageUrl',
+          'available', 'isFeatured', 'isBestSeller', 'isNewMenu',
+          'variants', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidOptionalNullableString(data, 'id', 1, 100) &&
+        validStringLength('name', 1, 120) &&
+        validStringLength('categoryId', 0, 100) &&
+        data.price is number && data.price >= 0 && data.price <= 100000000 &&
+        validStringLength('description', 0, 500) &&
+        isValidOptionalImageRef(data, 'imageUrl') &&
+        data.available is bool &&
+        isValidOptionalNullableBool(data, 'isFeatured') &&
+        isValidOptionalNullableBool(data, 'isBestSeller') &&
+        isValidOptionalNullableBool(data, 'isNewMenu') &&
+        data.variants is list &&
+        data.variants.size() <= 20 &&
+        (data.variants.size() == 0 ||
+         (isValidMenuVariant(data.variants[0]) &&
+          isValidMenuVariant(data.variants[data.variants.size() - 1]))) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidOptionalNullableTimestamp(data, 'updatedAt');
+    }
+
+    function isValidCartItem(item) {
+      return isValidMap(item, [
+          'cartKey', 'menuId', 'name', 'unitPrice', 'qty',
+          'variantName', 'note', 'imageUrl'
+        ]) &&
+        item.keys().hasAll(['menuId', 'name', 'unitPrice', 'qty']) &&
+        isValidOptionalNullableString(item, 'cartKey', 0, 200) &&
+        item.menuId is string && item.menuId.size() >= 1 && item.menuId.size() <= 100 &&
+        item.name is string && item.name.size() >= 1 && item.name.size() <= 120 &&
+        item.unitPrice is number && item.unitPrice >= 0 && item.unitPrice <= 100000000 &&
+        item.qty is int && item.qty >= 1 && item.qty <= 999 &&
+        isValidOptionalNullableString(item, 'variantName', 0, 80) &&
+        isValidOptionalNullableString(item, 'note', 0, 200) &&
+        isValidOptionalImageRef(item, 'imageUrl');
+    }
+
+    function isValidCartItemsList(items, maxSize) {
+      return items is list &&
+        items.size() > 0 &&
+        items.size() <= maxSize &&
+        isValidCartItem(items[0]) &&
+        isValidCartItem(items[items.size() - 1]);
+    }
+
+    // Base schema shared by kioskOrders create & update.
+    function hasValidKioskOrderCore(data) {
+      return hasRequiredFields([
+          'customerUid', 'queueNo', 'createdAt', 'orderType', 'customerName',
+          'items', 'subtotal', 'taxAmount', 'serviceAmount', 'total',
+          'paymentMethod', 'status'
+        ]) &&
+        isValidOptionalNullableString(data, 'id', 1, 100) &&
+        validStringLength('customerUid', 1, 128) &&
+        validStringLength('queueNo', 1, 20) &&
+        data.orderType is string && data.orderType in ['dine-in', 'takeaway'] &&
+        validStringLength('customerName', 1, 80) &&
+        isValidOptionalNullableString(data, 'tableNo', 0, 30) &&
+        isValidCartItemsList(data.items, 50) &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 100000000 &&
+        data.taxAmount is number && data.taxAmount >= 0 && data.taxAmount <= 100000000 &&
+        data.serviceAmount is number && data.serviceAmount >= 0 && data.serviceAmount <= 100000000 &&
+        data.total is number && data.total > 0 && data.total <= 100000000 &&
+        math.abs(data.total - (data.subtotal + data.taxAmount + data.serviceAmount)) <= 1 &&
+        data.paymentMethod is string && data.paymentMethod in ['cash', 'qris'] &&
+        isValidOptionalNullableTimestamp(data, 'updatedAt');
+    }
+
+    // Strict validation when customer submits a new Kiosk order.
+    function isValidKioskOrderCreate(data) {
+      return hasValidKioskOrderCore(data) &&
+        hasOnlyAllowedFields([
+          'id', 'customerUid', 'queueNo', 'createdAt', 'updatedAt',
+          'orderType', 'customerName', 'tableNo', 'items',
+          'subtotal', 'taxAmount', 'serviceAmount', 'total',
+          'paymentMethod', 'status'
+        ]) &&
+        data.customerUid == request.auth.uid &&
+        isValidCreateTimestamp(data.createdAt) &&
+        data.status in ['waiting_cash', 'waiting_qris'] &&
+        ((data.paymentMethod == 'cash' && data.status == 'waiting_cash') ||
+         (data.paymentMethod == 'qris' && data.status == 'waiting_qris'));
+    }
+
+    function isValidKioskStatusTransition(prevStatus, nextStatus) {
+      return (prevStatus in ['waiting_cash', 'waiting_qris'] &&
+              nextStatus in ['paid', 'cancelled']) ||
+        (prevStatus == 'paid' &&
+         nextStatus in ['completed', 'cancelled']);
+    }
+
+    // Strict validation when Admin settles, completes, or cancels a Kiosk order.
+    function isValidKioskOrderUpdate(data, prevData) {
+      return hasValidKioskOrderCore(data) &&
+        hasOnlyAllowedFields([
+          'id', 'customerUid', 'queueNo', 'createdAt', 'updatedAt',
+          'orderType', 'customerName', 'tableNo', 'items',
+          'subtotal', 'taxAmount', 'serviceAmount', 'total',
+          'paymentMethod', 'status',
+          'handledByCashier', 'receiptNo', 'amountPaid', 'changeAmount'
+        ]) &&
+        isValidTimestamp(data.createdAt) &&
+        areImmutableFieldsUnchanged([
+          'customerUid', 'queueNo', 'createdAt', 'orderType', 'items',
+          'subtotal', 'taxAmount', 'serviceAmount', 'total', 'paymentMethod'
+        ]) &&
+        data.status is string &&
+        data.status in ['waiting_cash', 'waiting_qris', 'paid', 'completed', 'cancelled'] &&
+        isValidKioskStatusTransition(prevData.status, data.status) &&
+        isValidOptionalNullableString(data, 'handledByCashier', 0, 100) &&
+        isValidOptionalNullableString(data, 'receiptNo', 0, 40) &&
+        isValidOptionalNullableNumber(data, 'amountPaid', 0, 1000000000) &&
+        isValidOptionalNullableNumber(data, 'changeAmount', 0, 1000000000);
+    }
+
+    function isValidTransaction(data) {
+      return hasRequiredFields([
+          'receiptNo', 'createdAt', 'orderType', 'tableOrCustomer', 'items',
+          'subtotal', 'discountAmount', 'taxAmount', 'serviceAmount', 'total',
+          'paymentMethod', 'amountPaid', 'changeAmount', 'cashierName'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'receiptNo', 'createdAt', 'updatedAt', 'orderType',
+          'tableOrCustomer', 'items', 'subtotal', 'discountAmount',
+          'taxAmount', 'serviceAmount', 'total', 'paymentMethod',
+          'amountPaid', 'changeAmount', 'cashierName', 'source',
+          'queueNo', 'kioskOrderId', 'createdByUid'
+        ]) &&
+        isValidOptionalNullableString(data, 'id', 1, 100) &&
+        validStringLength('receiptNo', 1, 40) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidOptionalNullableTimestamp(data, 'updatedAt') &&
+        data.orderType is string && data.orderType in ['dine-in', 'takeaway'] &&
+        validStringLength('tableOrCustomer', 0, 100) &&
+        isValidCartItemsList(data.items, 100) &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 1000000000 &&
+        data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 1000000000 &&
+        data.taxAmount is number && data.taxAmount >= 0 && data.taxAmount <= 1000000000 &&
+        data.serviceAmount is number && data.serviceAmount >= 0 && data.serviceAmount <= 1000000000 &&
+        data.total is number && data.total >= 0 && data.total <= 1000000000 &&
+        data.paymentMethod is string && data.paymentMethod in ['cash', 'qris', 'transfer', 'card'] &&
+        data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 1000000000 &&
+        data.changeAmount is number && data.changeAmount >= 0 && data.changeAmount <= 1000000000 &&
+        validStringLength('cashierName', 1, 100) &&
+        (!('source' in data) || data.source == null || (data.source is string && data.source in ['cashier', 'kiosk'])) &&
+        isValidOptionalNullableString(data, 'queueNo', 0, 20) &&
+        isValidOptionalNullableString(data, 'kioskOrderId', 0, 100) &&
+        isValidOptionalNullableString(data, 'createdByUid', 0, 128);
+    }
+
+    function isValidOpenBill(data) {
+      return hasRequiredFields([
+          'label', 'orderType', 'items', 'discountType',
+          'discountValue', 'createdAt', 'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'label', 'orderType', 'items', 'discountType',
+          'discountValue', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidOptionalNullableString(data, 'id', 1, 100) &&
+        validStringLength('label', 1, 100) &&
+        data.orderType is string && data.orderType in ['dine-in', 'takeaway'] &&
+        isValidCartItemsList(data.items, 100) &&
+        data.discountType is string && data.discountType in ['nominal', 'percent'] &&
+        data.discountValue is number && data.discountValue >= 0 && data.discountValue <= 1000000000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPrivateSettings(data) {
+      return data.size() > 0 &&
+        hasOnlyAllowedFields([
+          'storeName', 'tagline', 'address', 'phone',
+          'instagram', 'instagramUrl', 'receiptFooter',
+          'cashierName', 'cashierList', 'printerWidth',
+          'taxEnabled', 'taxPercent', 'serviceEnabled', 'servicePercent',
+          'qrisImageUrl', 'qrisStaticString', 'dailyTarget',
+          'openHours', 'whatsappOrder',
+          'cashierPinEnabled', 'cashierPin',
+          'supabaseUrl', 'supabaseAnonKey',
+          'queueCounter', 'version', 'exportedAt',
+          'createdAt', 'updatedAt', 'updatedBy'
+        ]) &&
+        isValidOptionalNullableString(data, 'storeName', 0, 120) &&
+        isValidOptionalNullableString(data, 'tagline', 0, 200) &&
+        isValidOptionalNullableString(data, 'address', 0, 300) &&
+        isValidOptionalNullableString(data, 'phone', 0, 40) &&
+        isValidOptionalNullableString(data, 'instagram', 0, 80) &&
+        isValidOptionalNullableUrl(data, 'instagramUrl', 300) &&
+        isValidOptionalNullableString(data, 'receiptFooter', 0, 500) &&
+        isValidOptionalNullableString(data, 'cashierName', 0, 100) &&
+        (!('cashierList' in data) ||
+         (data.cashierList is list &&
+          data.cashierList.size() <= 50 &&
+          (data.cashierList.size() == 0 ||
+           (data.cashierList[0] is string && data.cashierList[0].size() <= 100 &&
+            data.cashierList[data.cashierList.size() - 1] is string &&
+            data.cashierList[data.cashierList.size() - 1].size() <= 100)))) &&
+        (!('printerWidth' in data) || data.printerWidth == null || (data.printerWidth is string && data.printerWidth in ['58mm', '80mm'])) &&
+        isValidOptionalNullableBool(data, 'taxEnabled') &&
+        isValidOptionalNullableNumber(data, 'taxPercent', 0, 100) &&
+        isValidOptionalNullableBool(data, 'serviceEnabled') &&
+        isValidOptionalNullableNumber(data, 'servicePercent', 0, 100) &&
+        isValidOptionalImageRef(data, 'qrisImageUrl') &&
+        isValidOptionalNullableString(data, 'qrisStaticString', 0, 1000) &&
+        isValidOptionalNullableNumber(data, 'dailyTarget', 0, 100000000000) &&
+        isValidOptionalNullableString(data, 'openHours', 0, 120) &&
+        isValidOptionalNullableString(data, 'whatsappOrder', 0, 40) &&
+        isValidOptionalNullableBool(data, 'cashierPinEnabled') &&
+        isValidOptionalNullableString(data, 'cashierPin', 0, 20) &&
+        isValidOptionalNullableUrl(data, 'supabaseUrl', 300) &&
+        isValidOptionalNullableString(data, 'supabaseAnonKey', 0, 500) &&
+        isValidOptionalNullableNumber(data, 'queueCounter', 0, 1000000) &&
+        isValidOptionalNullableNumber(data, 'version', 1, 1000) &&
+        isValidOptionalNullableTimestamp(data, 'exportedAt') &&
+        isValidOptionalNullableTimestamp(data, 'createdAt') &&
+        isValidOptionalNullableTimestamp(data, 'updatedAt') &&
+        isValidOptionalNullableString(data, 'updatedBy', 0, 128);
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // 1. Admin Roster: admins/{uid}
+    match /admins/{uid} {
+      allow read: if isAuthenticated() && (isOwner(uid) || isAdmin());
+
+      // Allow bootstrapping ONLY the very first admin when public/bootstrap
+      // does not exist yet (non-anonymous user creating their own doc), OR
+      // allow existing admins to add additional admins.
+      allow create: if (
+        isAdmin() ||
+        (isNonAnonymous() &&
+         request.auth.uid == uid &&
+         !exists(/databases/$(database)/documents/public/bootstrap))
+      ) && isValidAdminDoc(request.resource.data, uid);
+
+      allow update: if isAdmin() &&
+        isValidAdminDoc(request.resource.data, uid) &&
+        isImmutableIfPresent('uid') &&
+        isImmutableIfPresent('createdAt') &&
+        isImmutableIfPresent('bootstrapped');
+
+      allow delete: if isAdmin();
+    }
+
+    // 2a. Public Bootstrap Marker: public/bootstrap
+    match /public/bootstrap {
+      allow read: if true;
+
+      // May be created once by a non-anonymous authenticated user before
+      // bootstrap is locked, or by an existing admin.
+      allow create: if (
+        isAdmin() ||
+        (isNonAnonymous() &&
+         !exists(/databases/$(database)/documents/public/bootstrap))
+      ) && isValidBootstrapDoc(request.resource.data);
+
+      allow update: if isAdmin() &&
+        isValidBootstrapDoc(request.resource.data) &&
+        isImmutableIfPresent('createdAt') &&
+        isImmutableIfPresent('bootstrappedAt') &&
+        isImmutableIfPresent('adminUid') &&
+        isImmutableIfPresent('ownerUid') &&
+        isImmutableIfPresent('firstAdminUid') &&
+        isImmutableIfPresent('uid') &&
+        isImmutableIfPresent('initializedBy');
+
+      // Never allow client-side deletion of the bootstrap lock.
+      allow delete: if false;
+    }
+
+    // 2b. Public Storefront Config: public/store
+    match /public/store {
+      allow read: if true;
+      allow create: if isAdmin() && isValidPublicStore(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidPublicStore(request.resource.data) &&
+        isImmutableIfPresent('createdAt');
+      allow delete: if isAdmin();
+    }
+
+    // 3. Menu Categories: categories/{categoryId}
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidCategory(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidCategory(request.resource.data) &&
+        isImmutableIfPresent('createdAt');
+      allow delete: if isAdmin();
+    }
+
+    // 4. Menu Items: menus/{menuId}
+    match /menus/{menuId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidMenu(request.resource.data);
+      allow update: if isAdmin() && isValidMenu(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 5. Self-Ordering Kiosk Orders: kioskOrders/{orderId}
+    match /kioskOrders/{orderId} {
+      allow get: if isAdmin() ||
+        (isAuthenticated() && resource.data.customerUid == request.auth.uid);
+
+      allow list: if isAdmin() ||
+        (isAuthenticated() && resource.data.customerUid == request.auth.uid);
+
+      allow create: if isAuthenticated() &&
+        isValidKioskOrderCreate(request.resource.data);
+
+      // Admin ONLY: customers can never mark orders paid or modify prices/items.
+      allow update: if isAdmin() &&
+        isValidKioskOrderUpdate(request.resource.data, resource.data);
+
+      allow delete: if isAdmin();
+    }
+
+    // 6. Settled POS & Kiosk Transactions: transactions/{txId}
+    match /transactions/{txId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidTransaction(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidTransaction(request.resource.data) &&
+        areImmutableFieldsUnchanged(['receiptNo', 'createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // 7. Parked / Open Cashier Bills: openBills/{billId}
+    match /openBills/{billId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidOpenBill(request.resource.data);
+      allow update: if isAdmin() && isValidOpenBill(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 8. Private Operational Settings & Secrets: privateSettings/{docId}
+    match /privateSettings/{docId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidPrivateSettings(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidPrivateSettings(request.resource.data) &&
+        isImmutableIfPresent('createdAt');
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // Default Deny Catch-All (Blocks all unlisted collections & subcollections)
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

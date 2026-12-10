@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Clock,
+  Coffee,
   Copy,
   Check,
   ExternalLink,
@@ -14,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Category, MenuItem, StoreSettings } from '../types/pos';
-import { formatIDR } from '../lib/storage';
+import { buildAppUrl, formatIDR } from '../lib/storage';
 import tjapMacanLogo from '../assets/tjap-macan-logo.jpg';
 import { InteractiveCard } from '../components/InteractiveCard';
 
@@ -36,13 +37,7 @@ export function PublicMenuDisplay({
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const igShareUrl = useMemo(() => {
-    if (typeof window === 'undefined') return '?view=katalog';
-    const url = new URL(window.location.href);
-    url.searchParams.delete('mode');
-    url.searchParams.set('view', 'katalog');
-    return url.toString();
-  }, []);
+  const igShareUrl = useMemo(() => buildAppUrl({ view: 'katalog' }), []);
 
   const catMap = useMemo(() => {
     const m = new Map<string, Category>();
@@ -136,7 +131,7 @@ export function PublicMenuDisplay({
         </div>
       )}
 
-      {/* Branded Kafe Tjap Macan Public Showcase Hero with Rich Leopard Banner */}
+      {/* Branded Tjap Macan Public Showcase Hero with Rich Leopard Banner */}
       <section className="relative overflow-hidden rounded-3xl border-2 border-[#D97724]/28 bg-white shadow-[0_18px_46px_-22px_rgba(29,20,14,0.22)]">
         <div className="h-28 sm:h-32 w-full bg-leopard-motif border-b border-[#8A5624]/20 relative">
           <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#1D140E]/20" />
@@ -219,8 +214,8 @@ export function PublicMenuDisplay({
                         className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-4xl">
-                        {catMap.get(item.categoryId)?.emoji || '☕'}
+                      <div className="flex h-full w-full items-center justify-center text-[#937A65]">
+                        <Coffee className="h-10 w-10 opacity-60" />
                       </div>
                     )}
                     <div className="absolute left-2.5 top-2.5 flex gap-1">
@@ -269,7 +264,7 @@ export function PublicMenuDisplay({
                 : 'border border-[#8A5624]/18 bg-white text-[#624D3C]'
             }`}
           >
-            🔥 Best Seller
+            Best Seller
           </button>
           <button
             type="button"
@@ -280,7 +275,7 @@ export function PublicMenuDisplay({
                 : 'border border-[#8A5624]/18 bg-white text-[#624D3C]'
             }`}
           >
-            ✨ Menu Baru
+            Menu Baru
           </button>
           {categories.map((cat) => (
             <button
@@ -293,7 +288,7 @@ export function PublicMenuDisplay({
                   : 'border border-[#8A5624]/18 bg-white text-[#624D3C] hover:text-[#1D140E]'
               }`}
             >
-              {cat.emoji} {cat.name}
+              {cat.name}
             </button>
           ))}
         </div>
@@ -333,8 +328,8 @@ export function PublicMenuDisplay({
                 {item.imageUrl ? (
                   <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-3xl">
-                    {cat?.emoji || '☕'}
+                  <div className="flex h-full w-full items-center justify-center text-[#937A65]">
+                    <Coffee className="h-8 w-8 opacity-65" />
                   </div>
                 )}
               </div>
@@ -393,8 +388,8 @@ export function PublicMenuDisplay({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-6xl">
-                    {catMap.get(selectedItem.categoryId)?.emoji || '☕'}
+                  <div className="flex h-full w-full items-center justify-center text-[#937A65]">
+                    <Coffee className="h-14 w-14 opacity-55" />
                   </div>
                 )}
                 <button
@@ -449,7 +444,7 @@ export function PublicMenuDisplay({
                     className="flex w-full items-center justify-center gap-2 rounded-full bg-[#198754] py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#146c43]"
                   >
                     <MessageCircle className="h-4 w-4" />
-                    <span>Pesan via WhatsApp Kafe</span>
+                    <span>Pesan via WhatsApp</span>
                   </a>
                 ) : (
                   <div className="rounded-full bg-stone-200 py-3 text-center text-xs font-bold text-stone-600">

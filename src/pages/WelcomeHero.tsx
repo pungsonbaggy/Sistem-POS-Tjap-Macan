@@ -14,7 +14,7 @@ import type { NavTab, StoreSettings, Transaction } from '../types/pos';
 import { MacanThreeScene } from '../components/MacanThreeScene';
 import { InteractiveCard, AnimatedNumber } from '../components/InteractiveCard';
 import { TigerEmblem } from '../components/TigerEmblem';
-import { formatIDR } from '../lib/storage';
+import { buildAppUrl, formatIDR } from '../lib/storage';
 
 interface WelcomeHeroProps {
   settings: StoreSettings;
@@ -29,10 +29,7 @@ export function WelcomeHero({ settings, menuCount, transactions, onNavigate }: W
     .filter((t) => new Date(t.createdAt).toDateString() === today)
     .reduce((acc, t) => acc + t.total, 0);
 
-  const kioskUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}${window.location.pathname}?mode=kiosk`
-      : '?mode=kiosk';
+  const kioskUrl = buildAppUrl({ mode: 'kiosk' });
 
   return (
     <div className="space-y-7 pb-8">
@@ -60,7 +57,7 @@ export function WelcomeHero({ settings, menuCount, transactions, onNavigate }: W
                 <div className="flex items-center justify-between px-3 pt-1 text-[11px] font-extrabold text-[#624D3C]">
                   <span className="inline-flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5 text-[#D97724]" />
-                    <span>Logo 3D Kafe Tjap Macan</span>
+                    <span>Logo 3D Tjap Macan</span>
                   </span>
                   <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-bold text-[#B55B10] border border-[#D97724]/25">
                     Interaktif 360°

@@ -1,95 +1,62 @@
-# Kafe Tjap Macan — POS Kasir, Self-Ordering Kiosk & Katalog IG
+# Tjap Macan — POS Kasir, Self-Ordering Kiosk & Katalog IG
 
-Sistem **Point of Sale (POS)** modern, gratis, dan siap iPad/tablet untuk **Kafe Tjap Macan** (`@tjapmacancoffee`). Dirancang dengan identitas motif leopard organik & warna oranye-karamel khas logo Tjap Macan, **Three.js 3D Logo Interaktif**, **Self-Ordering Kiosk (SOK)** ala McD, **QRIS Dinamis EMVCo**, serta **Etalase Katalog Bio Instagram**.
+Sistem **Point of Sale (POS)** modern, gratis, dan siap iPad/tablet untuk **Tjap Macan** (`@tjapmacancoffee`). Dirancang dengan identitas motif leopard organik & warna oranye-karamel khas logo Tjap Macan, **Three.js 3D Logo Interaktif**, **Self-Ordering Kiosk (SOK)**, **QRIS Dinamis EMVCo**, **Firebase Auth & Cloud Firestore Realtime**, serta **Etalase Katalog Bio Instagram**.
 
 [![Instagram](https://img.shields.io/badge/Instagram-@tjapmacancoffee-D97724?style=for-the-badge)](https://www.instagram.com/tjapmacancoffee?gwpx=ZDNlZDc0MzIxNw==)
 
 ---
 
-## 3 Mode Aplikasi dalam 1 Proyek
+## Pemisahan Akses User vs Admin
 
-| Mode | URL | Fungsi |
+| Mode | URL | Akses |
 |---|---|---|
-| **Admin / Kasir POS** | `/` | Dashboard Overview, Mesin Kasir, Terima Notifikasi Pesanan Kiosk (Cash & QRIS), Kelola Menu & Kategori, Laporan Penjualan, dan Pengaturan. |
-| **User / Self-Ordering Kiosk (SOK)** | `/?mode=kiosk` | Layar sentuh mandiri ala McD untuk pelanggan pilih menu sendiri, bayar **QRIS Dinamis** (nominal otomatis), atau **Bayar Tunai di Kasir** (kirim notifikasi real-time + nomor antrean). |
-| **Katalog Publik Link Bio IG** | `/?view=katalog` | Etalase menu, foto produk kopi, jam buka, dan tombol pesan WhatsApp khusus untuk dipasang di bio Instagram **@tjapmacancoffee** tanpa akses kasir/omzet. |
+| **User / Self-Ordering Kiosk** | `/` atau `/?mode=kiosk` | Terbuka untuk pelanggan di gerai. Pelanggan **tidak bisa mengakses panel admin**. |
+| **Katalog Publik Bio IG** | `/?view=katalog` | Etalase menu, foto produk, harga, jam buka, dan tombol pesan WhatsApp untuk bio `@tjapmacancoffee`. |
+| **Admin / Kasir POS** | `/?mode=admin` atau `/admin` | **Wajib Login Admin** (Firebase Authentication Email/Google, atau login lokal). Akses penuh ke Dashboard, Mesin Kasir, Antrean Kiosk, Kelola Menu, Laporan, dan Pengaturan. |
 
 ---
 
 ## Fitur Utama
 
-- **Identitas Brand & Animasi Interaktif**
+- **Identitas Visual Tjap Macan (Anti-Generic UI)**
   - **Three.js 3D Logo Tjap Macan** di banner atas keseluruhan (interaktif mengikuti kursor/sentuhan & klik putar 360°).
-  - Pola motif **Leopard / Macan Tutul** organik + palet oranye-karamel (`#D97724`) & merah stempel (`#C81D1D`) sesuai logo asli.
-  - Efek **3D Card Hover / Tilt**, **Skeleton Shimmer Loading**, angka *tabular sans-serif* animasi (*count-up*), dan transisi halus dengan **Framer Motion**.
-- **Sinkronisasi Real-Time 2 Tab (Kiosk ↔ Admin Kasir)**
-  - Memakai `BroadcastChannel` + `IndexedDB`: pesanan Cash/QRIS dari tab Kiosk langsung memunculkan **banner notifikasi + bunyi dering** di tab Admin Kasir.
-  - Saat kasir mengonfirmasi pembayaran Cash (dengan kalkulasi kembalian instan) atau QRIS, layar antrean pelanggan di tab Kiosk langsung berubah menjadi **Pembayaran Lunas!** secara real-time.
-- **QRIS Dinamis EMVCo (Gratis & Legal)**
-  - Konverter standar **EMVCo QRIS Bank Indonesia** (Tag 54 + CRC16-CCITT): cukup tempel string QRIS statis resmi milik kafe (GoPay Merchant / BCA / BRI / Dana Bisnis) di halaman **Pengaturan**, maka Kiosk & Kasir otomatis menampilkan QR scannable dengan nominal total terkunci otomatis.
-- **Mesin Kasir (POS) & Struk Thermal Fleksibel**
-  - Filter **🔥 Best Seller**, **✨ Menu Baru**, serta kategori kustom.
+  - Pola motif **Leopard** organik + palet oranye-karamel (`#D97724`) & merah stempel (`#C81D1D`) sesuai logo asli.
+  - Tanpa emoticon di seluruh tampilan, angka *tabular geometric sans*, efek **3D Card Hover / Tilt**, dan **Skeleton Shimmer Loading**.
+- **Keamanan Admin & Firebase Cloud**
+  - Siap **Firebase Authentication** (Email/Password + Google Sign-In) & **Cloud Firestore** real-time lintas perangkat (Tablet Kiosk ↔ Laptop/iPad Kasir).
+  - Dilengkapi `firestore.rules` dengan isolasi role Admin, proteksi data transaksi/omzet dari pelanggan, dan validasi pesanan Kiosk.
+  - Tetap bekerja penuh secara offline/lokal (`IndexedDB` + `BroadcastChannel` 2-tab real-time) bahkan sebelum kunci Firebase diisi.
+- **Self-Ordering Kiosk & QRIS Dinamis EMVCo**
+  - Konverter standar **EMVCo QRIS Bank Indonesia** (Tag 54 + CRC16-CCITT): tempel string QRIS statis resmi (GoPay Merchant / BCA / BRI / Dana Bisnis) di **Pengaturan**, maka Kiosk & Kasir otomatis menampilkan QR scannable sesuai total belanja.
+  - Pesanan Tunai dari Kiosk langsung mengirim notifikasi real-time + bunyi dering ke layar Admin Kasir lengkap dengan kalkulator **Kembalian** instan.
+- **Mesin Kasir, Struk Fleksibel & Manajemen Menu**
+  - Filter **Best Seller**, **Menu Baru**, serta kategori kustom.
   - Input **Nama Kasir Bertugas** per shift langsung di layar kasir & otomatis tercetak di struk.
-  - **Kalkulator Kembalian Tunai Real-Time** + tombol nominal cepat (*Uang Pas, Rp 20rb, Rp 50rb, Rp 100rb, Rp 150rb, Rp 200rb*).
-  - **Open Bill / Simpan Pesanan** untuk meja yang bayar belakangan.
-  - **Struk Thermal 58mm / 80mm** yang memanjang dinamis mengikuti sebanyak apa pun jumlah item pesanan.
-- **Kelola Menu Mandiri & Laporan**
-  - Tambah, edit, hapus menu & kategori, unggah foto produk (otomatis terkompresi), atur varian (*Hot / Ice / Oat Milk*), tandai **Best Seller / Menu Baru**, dan toggle cepat **Tersedia / Habis**.
-  - Export laporan transaksi ke **CSV/Excel** serta **Backup / Restore JSON**.
-  - Opsi **Kunci PIN Admin Kasir** agar kasir & laporan tetap aman sementara Kiosk & Katalog IG tetap terbuka untuk pelanggan.
+  - **Struk Thermal 58mm / 80mm** yang memanjang otomatis mengikuti sebanyak apa pun item pesanan.
+  - Tambah/edit/hapus menu & kategori, unggah foto produk, varian harga, status stok **Tersedia / Habis**, export **CSV/Excel**, dan **Backup / Restore JSON**.
 
 ---
 
-## Teknologi yang Digunakan
-
-- **React 19** + **TypeScript** + **Vite 8**
-- **Tailwind CSS v4**
-- **Three.js** (3D Interactive Brand Medallion)
-- **Framer Motion** (Micro-interactions, spring layout transitions & KPI animations)
-- **QRCode** + **EMVCo CRC16-CCITT** (Dynamic QRIS generator)
-- **IndexedDB** + **BroadcastChannel API** (Offline-first persistence & real-time tab sync)
-- **Lucide React** (Icons)
-
----
-
-## Cara Menjalankan di Komputer Lokal
+## Menjalankan Lokal & Hubungkan Firebase
 
 ```bash
 npm install
 npm run dev
 ```
 
-Lalu buka di browser:
-- **Admin / Kasir:** `http://localhost:5173/`
-- **Self-Ordering Kiosk (Tab 2):** `http://localhost:5173/?mode=kiosk`
-- **Katalog Bio IG:** `http://localhost:5173/?view=katalog`
+Untuk menghubungkan proyek Firebase milikmu:
+1. Login Firebase CLI: `npx -y firebase-tools@latest login`
+2. Buat atau pilih proyek Firebase: `npx -y firebase-tools@latest use <PROJECT_ID>`
+3. Ambil konfigurasi Web SDK dan salin ke `.env.local` (lihat contoh di `.env.example`).
+4. Deploy aturan keamanan Firestore & auth:
+   ```bash
+   npx -y firebase-tools@latest deploy --only firestore:rules,auth
+   ```
 
 ---
 
-## Deploy Gratis ke GitHub Pages & Pasang di iPad
+## Deploy Gratis (Vercel, Firebase Hosting, atau GitHub Pages)
 
-Proyek ini sudah dilengkapi workflow otomatis [.github/workflows/deploy.yml](.github/workflows/deploy.yml):
-
-1. Push repository ini ke branch `main` di GitHub.
-2. Di GitHub repository, buka **Settings → Pages → Build and deployment → Source**, lalu pilih **GitHub Actions**.
-3. Setelah workflow selesai, situs aktif di `https://USERNAME.github.io/NAMA-REPO/`:
-   - **Kasir iPad:** buka `https://USERNAME.github.io/NAMA-REPO/` di Safari → tekan **Share → Add to Home Screen**.
-   - **Kiosk Pelanggan:** buka `https://USERNAME.github.io/NAMA-REPO/?mode=kiosk`.
-   - **Link Bio Instagram `@tjapmacancoffee`:** pasang `https://USERNAME.github.io/NAMA-REPO/?view=katalog`.
-
----
-
-## Struktur Proyek
-
-```text
-├── .github/workflows/deploy.yml   # Auto-deploy ke GitHub Pages
-├── public/                        # PWA manifest, favicon & logo statis
-└── src/
-    ├── assets/                    # Logo Tjap Macan & foto studio produk kopi
-    ├── components/                # 3D Three.js, InteractiveCard, Skeletons, ReceiptModal
-    ├── data/                      # Starter menu, kategori & data transaksi demo
-    ├── lib/                       # IndexedDB storage, EMVCo QRIS engine & 2-tab sync
-    ├── pages/                     # WelcomeHero, Dashboard, PosCashier, SelfOrderKiosk,
-    │                              # KioskQueuePage, MenuManager, Reports, PublicMenuDisplay, Settings
-    └── types/                     # Definisi tipe TypeScript POS & Kiosk
-```
+- **Vercel (Direkomendasikan):** Import repo `Sistem-POS-Tjap-Macan` di Vercel, tambahkan variabel `VITE_FIREBASE_*` (jika sudah siap), lalu deploy gratis dengan URL bersih `/admin`, `/?mode=kiosk`, dan `/?view=katalog` (sudah didukung `vercel.json`).
+- **Firebase Hosting:** Jalankan `npm run build` lalu `npx -y firebase-tools@latest deploy --only hosting`.
+- **GitHub Pages:** Aktifkan **Settings → Pages → Source: GitHub Actions** (workflow sudah tersedia di `.github/workflows/deploy.yml`).

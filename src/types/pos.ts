@@ -133,6 +133,8 @@ export interface StoreSettings {
   whatsappOrder: string;
   cashierPinEnabled: boolean;
   cashierPin: string;
+  adminEmail: string;
+  adminPassword: string;
   supabaseUrl?: string;
   supabaseAnonKey?: string;
 }

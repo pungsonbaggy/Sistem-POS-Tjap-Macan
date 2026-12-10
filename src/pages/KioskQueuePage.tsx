@@ -12,7 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { KioskOrder, StoreSettings } from '../types/pos';
-import { formatDateTimeID, formatIDR } from '../lib/storage';
+import { buildAppUrl, formatDateTimeID, formatIDR } from '../lib/storage';
 import { InteractiveCard } from '../components/InteractiveCard';
 
 interface KioskQueuePageProps {
@@ -39,13 +39,7 @@ export function KioskQueuePage({
   const [cashInputs, setCashInputs] = useState<Record<string, string>>({});
   const [copiedKioskLink, setCopiedKioskLink] = useState(false);
 
-  const kioskUrl = useMemo(() => {
-    if (typeof window === 'undefined') return '?mode=kiosk';
-    const u = new URL(window.location.href);
-    u.searchParams.delete('view');
-    u.searchParams.set('mode', 'kiosk');
-    return u.toString();
-  }, []);
+  const kioskUrl = useMemo(() => buildAppUrl({ mode: 'kiosk' }), []);
 
   const pendingOrders = useMemo(
     () =>

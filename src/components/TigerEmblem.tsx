@@ -26,7 +26,7 @@ export function BrandBadge({ compact = false }: { compact?: boolean }) {
       <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#C81D1D]/25 bg-[#FAF4E6] shadow-xs">
         <img
           src={tjapMacanLogo}
-          alt="Logo Kafe Tjap Macan"
+          alt="Logo Tjap Macan"
           className="h-full w-full object-cover scale-110"
         />
       </div>
@@ -40,7 +40,7 @@ export function BrandBadge({ compact = false }: { compact?: boolean }) {
               POS
             </span>
           </div>
-          <p className="text-[11px] font-medium text-[#68594E] truncate">Kasir &amp; Katalog Kafe</p>
+          <p className="text-[11px] font-medium text-[#68594E] truncate">Kasir &amp; Katalog</p>
         </div>
       )}
     </div>

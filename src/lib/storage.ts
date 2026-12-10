@@ -59,14 +59,21 @@ function migrateSnapshot(raw: PosDatabaseSnapshot): PosDatabaseSnapshot {
   const existingIds = new Set(raw.menus.map((m) => m.id));
   const butterscotch = starterById.get('menu-11');
 
+  const upgradedCategories: Category[] = raw.categories.map((c) => ({
+    ...c,
+    emoji: '',
+  }));
+
   const upgradedMenus: MenuItem[] = raw.menus.map((m) => {
     const starter = starterById.get(m.id);
     if (m.id === 'menu-2' && m.name === 'Kopi Hitam Tubruk Heritage' && starter) {
       return { ...starter, imageUrl: m.imageUrl || starter.imageUrl };
     }
+    const cleanName = m.name === 'Caffè Latte Klasik' ? 'Latte Klasik' : m.name;
     const starterImg = STARTER_MENU_IMAGES[m.id];
     return {
       ...m,
+      name: cleanName,
       imageUrl: m.imageUrl || starterImg,
       isBestSeller: m.isBestSeller ?? starter?.isBestSeller ?? Boolean(m.isFeatured),
       isNewMenu: m.isNewMenu ?? starter?.isNewMenu ?? false,
@@ -77,9 +84,18 @@ function migrateSnapshot(raw: PosDatabaseSnapshot): PosDatabaseSnapshot {
     upgradedMenus.splice(1, 0, butterscotch);
   }
 
+  const rawStoreName = raw.settings?.storeName;
+  const cleanStoreName =
+    !rawStoreName || rawStoreName === 'Kafe Tjap Macan' ? 'Tjap Macan' : rawStoreName;
+
   const mergedSettings: StoreSettings = {
     ...DEFAULT_SETTINGS,
     ...raw.settings,
+    storeName: cleanStoreName,
+    receiptFooter: (raw.settings?.receiptFooter || DEFAULT_SETTINGS.receiptFooter).replace(
+      /Kafe Tjap Macan/gi,
+      'Tjap Macan'
+    ),
     instagram:
       !raw.settings?.instagram || raw.settings.instagram === '@kafetjapmacan'
         ? '@tjapmacancoffee'
@@ -93,7 +109,8 @@ function migrateSnapshot(raw: PosDatabaseSnapshot): PosDatabaseSnapshot {
 
   return {
     ...raw,
-    version: 2,
+    version: 3,
+    categories: upgradedCategories,
     menus: upgradedMenus,
     kioskOrders: Array.isArray(raw.kioskOrders) ? raw.kioskOrders : [],
     queueCounter: typeof raw.queueCounter === 'number' ? raw.queueCounter : 3,
@@ -159,6 +176,18 @@ export async function saveSnapshot(snapshot: PosDatabaseSnapshot): Promise<void>
   } catch {
     // IndexedDB unavailable
   }
+}
+
+export function buildAppUrl(params: Record<string, string>): string {
+  if (typeof window === 'undefined') return './';
+  const url = new URL(window.location.href);
+  url.pathname = url.pathname.replace(/\/(admin|kiosk|katalog)\/?$/i, '/');
+  url.search = '';
+  url.hash = '';
+  for (const [k, v] of Object.entries(params)) {
+    url.searchParams.set(k, v);
+  }
+  return url.toString();
 }
 
 export function formatIDR(amount: number): string {

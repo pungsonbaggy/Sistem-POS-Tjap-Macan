@@ -575,8 +575,8 @@ export function PosCashier({
           {(
             [
               { id: 'all', label: `Semua (${menus.length})`, activeCls: 'bg-[#1D140E]' },
-              { id: 'bestseller', label: '🔥 Best Seller', activeCls: 'bg-[#C81D1D]' },
-              { id: 'new', label: '✨ Menu Baru', activeCls: 'bg-[#D97724]' },
+              { id: 'bestseller', label: 'Best Seller', activeCls: 'bg-[#C81D1D]' },
+              { id: 'new', label: 'Menu Baru', activeCls: 'bg-[#D97724]' },
             ] as const
           ).map((pill) => (
             <button
@@ -618,9 +618,7 @@ export function PosCashier({
                   className="absolute inset-0 rounded-full bg-[#D97724]"
                 />
               )}
-              <span className="relative z-10">
-                {cat.emoji} {cat.name}
-              </span>
+              <span className="relative z-10">{cat.name}</span>
             </button>
           ))}
         </div>
@@ -672,10 +670,10 @@ export function PosCashier({
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
                       ) : (
-                        <div className="flex flex-col items-center justify-center gap-1">
-                          <span className="text-3xl">{cat?.emoji || '☕'}</span>
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#937A65]">
-                            Tjap Macan
+                        <div className="flex flex-col items-center justify-center gap-1.5 text-[#937A65]">
+                          <Utensils className="h-7 w-7 opacity-65" />
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider">
+                            {cat?.name || 'Tjap Macan'}
                           </span>
                         </div>
                       )}
@@ -997,7 +995,7 @@ export function PosCashier({
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D97724]/15 px-3 py-1 text-[11px] font-extrabold text-[#B55B10]">
                     <QrCode className="h-3.5 w-3.5" />
                     {dynamicQris?.isLiveMerchantQris
-                      ? 'QRIS Dinamis Resmi Kafe • Nominal Otomatis'
+                      ? 'QRIS Dinamis Resmi • Nominal Otomatis'
                       : settings.qrisImageUrl
                       ? 'QRIS Statis Toko'
                       : 'QRIS Dinamis EMVCo (Mode Simulasi)'}
@@ -1016,7 +1014,7 @@ export function PosCashier({
                   ) : (
                     <img
                       src={settings.qrisImageUrl}
-                      alt="QRIS Kafe Tjap Macan"
+                      alt="QRIS Tjap Macan"
                       className="mx-auto max-h-52 rounded-2xl border border-[#8A5624]/20 bg-white p-2 object-contain"
                     />
                   )}

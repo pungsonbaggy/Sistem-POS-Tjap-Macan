@@ -19,7 +19,7 @@ export function computeCrc16Ccitt(payload: string): string {
 }
 
 function buildDemoStaticQris(merchantName: string): string {
-  const cleanName = merchantName.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 25) || 'KAFE TJAP MACAN';
+  const cleanName = merchantName.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 25) || 'TJAP MACAN';
   const len = String(cleanName.length).padStart(2, '0');
   const body =
     '000201' +
@@ -47,7 +47,7 @@ export interface DynamicQrisResult {
 export function convertStaticQrisToDynamic(
   staticQrisInput: string,
   amount: number,
-  merchantName = 'KAFE TJAP MACAN'
+  merchantName = 'TJAP MACAN'
 ): { payload: string; isLiveMerchantQris: boolean } {
   const trimmed = staticQrisInput.trim();
   const isLiveMerchantQris = trimmed.startsWith('000201') && trimmed.includes('5802ID');
@@ -89,7 +89,7 @@ export function convertStaticQrisToDynamic(
 export async function generateDynamicQrisCode(
   staticQrisInput: string,
   amount: number,
-  merchantName = 'KAFE TJAP MACAN'
+  merchantName = 'TJAP MACAN'
 ): Promise<DynamicQrisResult> {
   const { payload, isLiveMerchantQris } = convertStaticQrisToDynamic(
     staticQrisInput,

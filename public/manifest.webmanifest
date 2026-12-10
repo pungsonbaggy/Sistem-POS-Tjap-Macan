@@ -1,7 +1,7 @@
 {
-  "name": "Kafe Tjap Macan POS",
+  "name": "Tjap Macan POS",
   "short_name": "Tjap Macan",
-  "description": "Sistem Kasir & Dashboard Manajemen Kafe Tjap Macan",
+  "description": "Sistem Kasir, Self-Ordering Kiosk & Katalog Tjap Macan",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#FAF5EA",

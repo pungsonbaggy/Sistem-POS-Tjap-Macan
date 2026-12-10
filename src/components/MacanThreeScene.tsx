@@ -270,7 +270,7 @@ export function MacanThreeScene({ variant = 'hero', className = '' }: MacanThree
             handleSpin();
           }
         }}
-        aria-label="Logo 3D Kafe Tjap Macan interaktif, klik untuk memutar"
+        aria-label="Logo 3D Tjap Macan interaktif, klik untuk memutar"
         className="h-full w-full cursor-pointer select-none outline-none"
       />
       <button

@@ -22,7 +22,7 @@ import type {
 } from '../types/pos';
 import { InteractiveCard, AnimatedNumber } from '../components/InteractiveCard';
 import { MacanThreeScene } from '../components/MacanThreeScene';
-import { formatDateTimeID, formatIDR, formatShortIDR } from '../lib/storage';
+import { buildAppUrl, formatDateTimeID, formatIDR, formatShortIDR } from '../lib/storage';
 
 interface DashboardOverviewProps {
   transactions: Transaction[];
@@ -133,10 +133,7 @@ export function DashboardOverview({
   );
 
   const availableMenusCount = menus.filter((m) => m.available).length;
-  const kioskUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}${window.location.pathname}?mode=kiosk`
-      : '?mode=kiosk';
+  const kioskUrl = buildAppUrl({ mode: 'kiosk' });
 
   return (
     <div className="space-y-6 pb-8">

@@ -7,7 +7,7 @@ import {
   Globe,
   Home,
   LayoutDashboard,
-  Lock,
+  LogOut,
   Receipt,
   Settings,
   ShoppingBag,
@@ -28,14 +28,35 @@ import type {
   Transaction,
 } from './types/pos';
 import {
+  buildAppUrl,
   createInitialSnapshot,
   formatIDR,
   loadSnapshot,
   saveSnapshot,
 } from './lib/storage';
 import { broadcastPosUpdate, playOrderChime, subscribePosUpdates } from './lib/sync';
+import {
+  checkAdminStatus,
+  createKioskOrderFirestore,
+  deleteCategoryFirestore,
+  deleteMenuFirestore,
+  deleteOpenBillFirestore,
+  deleteTransactionFirestore,
+  isFirebaseConfigured,
+  observeFirebaseAuth,
+  saveSettingsFirestore,
+  seedInitialFirestoreIfEmpty,
+  signOutAdminFirebase,
+  subscribeAdminFirestore,
+  subscribePublicCatalogFirestore,
+  upsertCategoryFirestore,
+  upsertKioskOrderFirestore,
+  upsertMenuFirestore,
+  upsertOpenBillFirestore,
+  upsertTransactionFirestore,
+} from './lib/firebase';
 import { BrandBadge, TigerEmblem } from './components/TigerEmblem';
-import tjapMacanLogo from './assets/tjap-macan-logo.jpg';
+import { AdminLoginScreen } from './components/AdminLoginScreen';
 import { TabSkeleton } from './components/Skeletons';
 import { ReceiptModal } from './components/ReceiptModal';
 import { WelcomeHero } from './pages/WelcomeHero';
@@ -47,6 +68,8 @@ import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { PublicMenuDisplay } from './pages/PublicMenuDisplay';
 import { SelfOrderKiosk } from './pages/SelfOrderKiosk';
+
+const LOCAL_ADMIN_SESSION_KEY = 'tjap_macan_admin_session_v1';
 
 const NAV_ITEMS: Array<{
   id: NavTab;
@@ -63,20 +86,31 @@ const NAV_ITEMS: Array<{
   { id: 'settings', label: 'Pengaturan', icon: Settings },
 ];
 
+/**
+ * Strict User vs Admin routing:
+ * - Default `/` and `/?mode=kiosk` or `/kiosk` -> Customer Self-Ordering Kiosk (NO Admin access)
+ * - `/?view=katalog` or `/katalog` -> Public Instagram Catalog (NO Admin access)
+ * - `/?mode=admin` or `/admin` or `#admin` -> Admin Login Gate -> Admin POS Panel
+ */
 function detectEntryMode(): AppEntryMode {
-  if (typeof window === 'undefined') return 'admin';
+  if (typeof window === 'undefined') return 'kiosk';
   const params = new URLSearchParams(window.location.search);
   const mode = params.get('mode');
   const view = params.get('view');
-  if (mode === 'kiosk' || window.location.hash === '#kiosk') return 'kiosk';
-  if (mode === 'katalog' || view === 'katalog' || window.location.hash === '#katalog') {
+  const path = window.location.pathname.toLowerCase();
+  const hash = window.location.hash.toLowerCase();
+
+  if (mode === 'admin' || hash === '#admin' || /\/admin\/?$/.test(path)) {
+    return 'admin';
+  }
+  if (mode === 'katalog' || view === 'katalog' || hash === '#katalog' || /\/katalog\/?$/.test(path)) {
     return 'katalog';
   }
-  return 'admin';
+  return 'kiosk';
 }
 
 export function App() {
-  const [entryMode, setEntryMode] = useState<AppEntryMode>(() => detectEntryMode());
+  const [entryMode] = useState<AppEntryMode>(() => detectEntryMode());
   const [snapshot, setSnapshot] = useState<PosDatabaseSnapshot | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [tabLoading, setTabLoading] = useState(false);
@@ -86,10 +120,15 @@ export function App() {
   );
   const [toast, setToast] = useState<string | null>(null);
 
-  // Optional Cashier PIN Gate
-  const [pinUnlocked, setPinUnlocked] = useState(false);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState(false);
+  // Admin Auth state (Firebase Auth or Local Session)
+  const firebaseActive = isFirebaseConfigured();
+  const [authChecking, setAuthChecking] = useState<boolean>(entryMode === 'admin' && firebaseActive);
+  const [adminUserEmail, setAdminUserEmail] = useState<string | null>(() => {
+    if (firebaseActive || typeof window === 'undefined') return null;
+    return sessionStorage.getItem(LOCAL_ADMIN_SESSION_KEY);
+  });
+
+  const isAdminAuthenticated = Boolean(adminUserEmail);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -98,6 +137,7 @@ export function App() {
     }, 3200);
   };
 
+  // Load initial local IndexedDB snapshot (works offline & fast initial paint)
   useEffect(() => {
     let mounted = true;
     loadSnapshot().then((data) => {
@@ -111,19 +151,87 @@ export function App() {
     };
   }, []);
 
-  // Subscribe to real-time 2-tab BroadcastChannel updates (Kiosk <-> Admin Kasir)
+  // Observe Firebase Auth state for Admin mode
+  useEffect(() => {
+    if (entryMode !== 'admin' || !firebaseActive) return;
+    return observeFirebaseAuth((user) => {
+      if (!user || user.isAnonymous) {
+        setAdminUserEmail(null);
+        setAuthChecking(false);
+        return;
+      }
+      checkAdminStatus(user).then((allowed) => {
+        setAdminUserEmail(allowed ? user.email || user.displayName || 'Admin' : null);
+        setAuthChecking(false);
+      });
+    });
+  }, [entryMode, firebaseActive]);
+
+  // Subscribe to Public Catalog in Firestore (menus, categories, public store info)
+  useEffect(() => {
+    if (!firebaseActive) return;
+    return subscribePublicCatalogFirestore({
+      onCategories: (categories) =>
+        setSnapshot((prev) => (prev ? { ...prev, categories } : prev)),
+      onMenus: (menus) => setSnapshot((prev) => (prev ? { ...prev, menus } : prev)),
+      onPublicStore: (partial) =>
+        setSnapshot((prev) =>
+          prev ? { ...prev, settings: { ...prev.settings, ...partial } } : prev
+        ),
+    });
+  }, [firebaseActive]);
+
+  // Subscribe to Admin-only Firestore collections (transactions, openBills, kioskOrders)
+  useEffect(() => {
+    if (!firebaseActive || entryMode !== 'admin' || !isAdminAuthenticated) return;
+    let firstKioskLoad = true;
+    let prevPendingCount = 0;
+
+    return subscribeAdminFirestore({
+      onTransactions: (transactions) =>
+        setSnapshot((prev) => (prev ? { ...prev, transactions } : prev)),
+      onOpenBills: (openBills) =>
+        setSnapshot((prev) => (prev ? { ...prev, openBills } : prev)),
+      onKioskOrders: (kioskOrders) => {
+        const pendingNow = kioskOrders.filter(
+          (o) => o.status === 'waiting_cash' || o.status === 'waiting_qris'
+        );
+        if (!firstKioskLoad && pendingNow.length > prevPendingCount) {
+          const newest = pendingNow[0];
+          playOrderChime();
+          showToast(
+            `Pesanan Kiosk #${newest.queueNo} masuk (${
+              newest.paymentMethod === 'cash' ? 'TUNAI' : 'QRIS'
+            } ${formatIDR(newest.total)})`
+          );
+        }
+        firstKioskLoad = false;
+        prevPendingCount = pendingNow.length;
+        setSnapshot((prev) => (prev ? { ...prev, kioskOrders } : prev));
+      },
+    });
+  }, [firebaseActive, entryMode, isAdminAuthenticated]);
+
+  // Seed Firestore once if Admin signs into a brand new empty Firebase project
+  useEffect(() => {
+    if (firebaseActive && entryMode === 'admin' && isAdminAuthenticated && snapshot) {
+      void seedInitialFirestoreIfEmpty(snapshot);
+    }
+  }, [firebaseActive, entryMode, isAdminAuthenticated, snapshot]);
+
+  // Local 2-tab real-time BroadcastChannel sync (Kiosk <-> Admin in same browser)
   useEffect(() => {
     return subscribePosUpdates((env) => {
       setSnapshot(env.snapshot);
-      if (env.type === 'NEW_KIOSK_ORDER' && entryMode === 'admin') {
+      if (env.type === 'NEW_KIOSK_ORDER' && entryMode === 'admin' && isAdminAuthenticated) {
         playOrderChime();
         const methodTxt = env.paymentMethod === 'cash' ? 'TUNAI' : 'QRIS';
         showToast(
-          `Pesanan Kiosk #${env.queueNo ?? ''} masuk (${methodTxt} ${formatIDR(env.total ?? 0)})!`
+          `Pesanan Kiosk #${env.queueNo ?? ''} masuk (${methodTxt} ${formatIDR(env.total ?? 0)})`
         );
       }
     });
-  }, [entryMode]);
+  }, [entryMode, isAdminAuthenticated]);
 
   const commitSnapshot = (
     updater: (prev: PosDatabaseSnapshot) => PosDatabaseSnapshot,
@@ -155,7 +263,16 @@ export function App() {
     if (tab === activeTab) return;
     setTabLoading(true);
     setActiveTab(tab);
-    setTimeout(() => setTabLoading(false), 160);
+    setTimeout(() => setTabLoading(false), 150);
+  };
+
+  const handleAdminLogout = async () => {
+    if (firebaseActive) {
+      await signOutAdminFirebase();
+    } else {
+      sessionStorage.removeItem(LOCAL_ADMIN_SESSION_KEY);
+    }
+    setAdminUserEmail(null);
   };
 
   const handleCompleteTransaction = (tx: Transaction, resolvedBillId?: string) => {
@@ -166,11 +283,14 @@ export function App() {
         ? prev.openBills.filter((b) => b.id !== resolvedBillId)
         : prev.openBills,
     }));
+    if (firebaseActive) {
+      void upsertTransactionFirestore(tx);
+      if (resolvedBillId) void deleteOpenBillFirestore(resolvedBillId);
+    }
     setReceiptTarget({ tx, justPaid: true });
-    showToast(`Transaksi ${tx.receiptNo} berhasil dicatat!`);
+    showToast(`Transaksi ${tx.receiptNo} berhasil dicatat`);
   };
 
-  // Customer submits an order from Self-Ordering Kiosk (?mode=kiosk)
   const handleSubmitKioskOrder = (draft: {
     orderType: OrderType;
     customerName: string;
@@ -214,10 +334,13 @@ export function App() {
       }
     );
 
+    if (firebaseActive) {
+      void createKioskOrderFirestore(order);
+    }
+
     return order;
   };
 
-  // Admin confirms Cash payment from Kiosk Queue with instant change + receipt
   const handleConfirmKioskCash = (order: KioskOrder, amountPaid: number, cashierName: string) => {
     const now = new Date();
     const receiptNo = `TM-${String(now.getTime()).slice(-4)}`;
@@ -245,28 +368,30 @@ export function App() {
       queueNo: order.queueNo,
     };
 
+    const updatedOrder: KioskOrder = {
+      ...order,
+      status: 'paid',
+      handledByCashier: cashierName,
+      receiptNo,
+      amountPaid,
+      changeAmount,
+    };
+
     commitSnapshot((prev) => ({
       ...prev,
       transactions: [tx, ...prev.transactions],
-      kioskOrders: prev.kioskOrders.map((o) =>
-        o.id === order.id
-          ? {
-              ...o,
-              status: 'paid',
-              handledByCashier: cashierName,
-              receiptNo,
-              amountPaid,
-              changeAmount,
-            }
-          : o
-      ),
+      kioskOrders: prev.kioskOrders.map((o) => (o.id === order.id ? updatedOrder : o)),
     }));
 
+    if (firebaseActive) {
+      void upsertTransactionFirestore(tx);
+      void upsertKioskOrderFirestore(updatedOrder);
+    }
+
     setReceiptTarget({ tx, justPaid: true });
-    showToast(`Kiosk #${order.queueNo} LUNAS • Kembalian ${formatIDR(changeAmount)}`);
+    showToast(`Kiosk #${order.queueNo} lunas • Kembalian ${formatIDR(changeAmount)}`);
   };
 
-  // Admin confirms QRIS payment from Kiosk Queue
   const handleConfirmKioskQris = (order: KioskOrder, cashierName: string) => {
     const now = new Date();
     const receiptNo = `TM-${String(now.getTime()).slice(-4)}`;
@@ -293,44 +418,55 @@ export function App() {
       queueNo: order.queueNo,
     };
 
+    const updatedOrder: KioskOrder = {
+      ...order,
+      status: 'paid',
+      handledByCashier: cashierName,
+      receiptNo,
+      amountPaid: order.total,
+      changeAmount: 0,
+    };
+
     commitSnapshot((prev) => ({
       ...prev,
       transactions: [tx, ...prev.transactions],
-      kioskOrders: prev.kioskOrders.map((o) =>
-        o.id === order.id
-          ? {
-              ...o,
-              status: 'paid',
-              handledByCashier: cashierName,
-              receiptNo,
-              amountPaid: order.total,
-              changeAmount: 0,
-            }
-          : o
-      ),
+      kioskOrders: prev.kioskOrders.map((o) => (o.id === order.id ? updatedOrder : o)),
     }));
 
+    if (firebaseActive) {
+      void upsertTransactionFirestore(tx);
+      void upsertKioskOrderFirestore(updatedOrder);
+    }
+
     setReceiptTarget({ tx, justPaid: true });
-    showToast(`QRIS Kiosk #${order.queueNo} dikonfirmasi lunas!`);
+    showToast(`QRIS Kiosk #${order.queueNo} dikonfirmasi lunas`);
   };
 
   const handleCancelKioskOrder = (orderId: string) => {
+    const target = snapshot?.kioskOrders.find((o) => o.id === orderId);
     commitSnapshot((prev) => ({
       ...prev,
       kioskOrders: prev.kioskOrders.map((o) =>
         o.id === orderId ? { ...o, status: 'cancelled' } : o
       ),
     }));
+    if (firebaseActive && target) {
+      void upsertKioskOrderFirestore({ ...target, status: 'cancelled' });
+    }
     showToast('Pesanan Kiosk dibatalkan');
   };
 
   const handleMarkKioskCompleted = (orderId: string) => {
+    const target = snapshot?.kioskOrders.find((o) => o.id === orderId);
     commitSnapshot((prev) => ({
       ...prev,
       kioskOrders: prev.kioskOrders.map((o) =>
         o.id === orderId ? { ...o, status: 'completed' } : o
       ),
     }));
+    if (firebaseActive && target) {
+      void upsertKioskOrderFirestore({ ...target, status: 'completed' });
+    }
     showToast('Pesanan ditandai selesai disajikan');
   };
 
@@ -344,6 +480,7 @@ export function App() {
           : [bill, ...prev.openBills],
       };
     });
+    if (firebaseActive) void upsertOpenBillFirestore(bill);
     showToast(`Open Bill "${bill.label}" disimpan`);
   };
 
@@ -352,6 +489,7 @@ export function App() {
       ...prev,
       openBills: prev.openBills.filter((b) => b.id !== billId),
     }));
+    if (firebaseActive) void deleteOpenBillFirestore(billId);
   };
 
   const handleSaveMenu = (menu: MenuItem) => {
@@ -364,6 +502,7 @@ export function App() {
           : [menu, ...prev.menus],
       };
     });
+    if (firebaseActive) void upsertMenuFirestore(menu);
     showToast(`Menu "${menu.name}" tersimpan`);
   };
 
@@ -372,14 +511,19 @@ export function App() {
       ...prev,
       menus: prev.menus.filter((m) => m.id !== menuId),
     }));
+    if (firebaseActive) void deleteMenuFirestore(menuId);
     showToast('Menu dihapus');
   };
 
   const handleToggleAvailability = (menuId: string) => {
+    const existing = snapshot?.menus.find((m) => m.id === menuId);
     commitSnapshot((prev) => ({
       ...prev,
       menus: prev.menus.map((m) => (m.id === menuId ? { ...m, available: !m.available } : m)),
     }));
+    if (firebaseActive && existing) {
+      void upsertMenuFirestore({ ...existing, available: !existing.available });
+    }
   };
 
   const handleAddCategory = (cat: Category) => {
@@ -387,6 +531,7 @@ export function App() {
       ...prev,
       categories: [...prev.categories, cat],
     }));
+    if (firebaseActive) void upsertCategoryFirestore(cat);
     showToast(`Kategori "${cat.name}" ditambahkan`);
   };
 
@@ -402,6 +547,7 @@ export function App() {
         ),
       };
     });
+    if (firebaseActive) void deleteCategoryFirestore(catId);
   };
 
   const handleDeleteTransaction = (txId: string) => {
@@ -409,6 +555,7 @@ export function App() {
       ...prev,
       transactions: prev.transactions.filter((t) => t.id !== txId),
     }));
+    if (firebaseActive) void deleteTransactionFirestore(txId);
     showToast('Transaksi dihapus dari riwayat');
   };
 
@@ -417,17 +564,18 @@ export function App() {
       ...prev,
       settings: nextSettings,
     }));
+    if (firebaseActive) void saveSettingsFirestore(nextSettings);
     if (nextSettings.cashierName) {
       setActiveCashier(nextSettings.cashierName);
     }
-    showToast('Pengaturan kafe diperbarui');
+    showToast('Pengaturan Tjap Macan diperbarui');
   };
 
   const handleImportSnapshot = (imported: PosDatabaseSnapshot) => {
     setSnapshot(imported);
     void saveSnapshot(imported);
     broadcastPosUpdate(imported);
-    showToast('Backup database berhasil dipulihkan!');
+    showToast('Backup database berhasil dipulihkan');
   };
 
   const handleClearTransactions = () => {
@@ -437,7 +585,7 @@ export function App() {
       openBills: [],
       kioskOrders: [],
     }));
-    showToast('Riwayat transaksi & antrean dikosongkan');
+    showToast('Riwayat transaksi dan antrean dikosongkan');
   };
 
   const handleResetDemo = () => {
@@ -448,7 +596,7 @@ export function App() {
     showToast('Data demo berhasil direset');
   };
 
-  // ENTRY MODE 1: Standalone Customer Self-Ordering Kiosk (?mode=kiosk)
+  // PUBLIC ENTRY 1: Customer Self-Ordering Kiosk (`/` or `/?mode=kiosk`) — NO Admin Access
   if (entryMode === 'kiosk') {
     if (!snapshot) {
       return (
@@ -468,7 +616,7 @@ export function App() {
     );
   }
 
-  // ENTRY MODE 2: Standalone Public Instagram Bio Catalog (?view=katalog)
+  // PUBLIC ENTRY 2: Public Instagram Bio Catalog (`/?view=katalog`) — NO Admin Access
   if (entryMode === 'katalog') {
     return (
       <div className="min-h-screen bg-tjap-grid text-[#1D140E]">
@@ -488,79 +636,37 @@ export function App() {
     );
   }
 
-  // ENTRY MODE 3: Optional Admin Cashier PIN Lock
-  const needsPin =
-    Boolean(snapshot?.settings.cashierPinEnabled) &&
-    Boolean(snapshot?.settings.cashierPin) &&
-    !pinUnlocked;
-
-  if (snapshot && needsPin) {
-    const handleUnlock = (e: React.FormEvent) => {
-      e.preventDefault();
-      if (pinInput === snapshot.settings.cashierPin) {
-        setPinUnlocked(true);
-        setPinError(false);
-        setPinInput('');
-      } else {
-        setPinError(true);
-      }
-    };
-
+  // ADMIN ENTRY (`/?mode=admin` or `/admin`): STRICT LOGIN REQUIRED
+  if (!snapshot || authChecking) {
     return (
-      <div className="min-h-screen bg-leopard-motif flex items-center justify-center p-4">
-        <motion.form
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          onSubmit={handleUnlock}
-          className="w-full max-w-sm overflow-hidden rounded-3xl border-2 border-[#1D140E]/15 bg-[#FFFDF8] shadow-2xl p-6 text-center space-y-4"
-        >
-          <img
-            src={tjapMacanLogo}
-            alt="Logo Tjap Macan"
-            className="mx-auto h-20 w-20 rounded-2xl object-cover border-2 border-[#D97724]/45 shadow-xs"
-          />
-          <div>
-            <h1 className="text-lg font-extrabold text-[#1D140E]">Mode Admin Kasir Terkunci</h1>
-            <p className="text-xs text-[#624D3C] mt-1">
-              Masukkan PIN kasir untuk membuka mesin kasir &amp; dashboard omzet.
-            </p>
-          </div>
-          <input
-            type="password"
-            inputMode="numeric"
-            value={pinInput}
-            onChange={(e) => {
-              setPinInput(e.target.value);
-              setPinError(false);
-            }}
-            placeholder="••••"
-            autoFocus
-            className="w-full rounded-2xl border border-[#8A5624]/25 bg-[#FAF2E2] px-4 py-3 text-center font-num text-xl font-extrabold tracking-[0.4em] focus:border-[#D97724] focus:outline-none"
-          />
-          {pinError && <p className="text-xs font-bold text-[#C81D1D]">PIN salah, coba lagi.</p>}
-          <button
-            type="submit"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#C81D1D] py-3 text-xs font-extrabold text-white shadow-sm hover:bg-[#A61414]"
-          >
-            <Lock className="h-4 w-4" />
-            <span>Buka Mode Admin</span>
-          </button>
-          <div className="flex items-center justify-center gap-4 pt-1 text-xs font-bold text-[#624D3C]">
-            <button type="button" onClick={() => setEntryMode('kiosk')} className="hover:text-[#D97724] underline">
-              Buka Kiosk Customer
-            </button>
-            <button type="button" onClick={() => setEntryMode('katalog')} className="hover:text-[#D97724] underline">
-              Katalog IG
-            </button>
-          </div>
-        </motion.form>
+      <div className="min-h-screen bg-tjap-grid p-6">
+        <TabSkeleton tab="dashboard" />
       </div>
+    );
+  }
+
+  if (!isAdminAuthenticated) {
+    return (
+      <AdminLoginScreen
+        localAdminEmail={snapshot.settings.adminEmail || 'admin@tjapmacan.com'}
+        localAdminPassword={snapshot.settings.adminPassword || 'macan2026'}
+        onLocalAuthenticated={(email) => {
+          sessionStorage.setItem(LOCAL_ADMIN_SESSION_KEY, email);
+          setAdminUserEmail(email);
+        }}
+        onFirebaseAuthenticated={(email) => {
+          setAdminUserEmail(email);
+        }}
+        onBackToKiosk={() => {
+          window.location.href = buildAppUrl({ mode: 'kiosk' });
+        }}
+      />
     );
   }
 
   return (
     <div className="min-h-screen bg-tjap-grid text-[#1D140E] flex flex-col lg:flex-row">
-      {/* Left Sidebar (Desktop & iPad Landscape) with Authentic Leopard Crown */}
+      {/* Left Sidebar (Desktop & iPad Landscape) */}
       <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-[#8A5624]/16 bg-[#FFFDF8]/95 backdrop-blur-md">
         <div className="bg-leopard-motif p-3 border-b border-[#8A5624]/18">
           <div className="rounded-2xl bg-[#FFFDF8]/95 p-3 shadow-xs backdrop-blur-xs">
@@ -568,7 +674,7 @@ export function App() {
           </div>
         </div>
 
-        <nav className="flex-1 p-3.5 space-y-1" aria-label="Navigasi utama">
+        <nav className="flex-1 p-3.5 space-y-1" aria-label="Navigasi admin">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -612,27 +718,37 @@ export function App() {
           })}
         </nav>
 
-        {/* Sidebar Leopard Heritage Footer Card */}
-        <div className="p-3.5">
+        {/* Sidebar Footer Card with Admin Identity & Logout */}
+        <div className="p-3.5 space-y-2">
           <div className="rounded-2xl border border-[#D97724]/25 bg-leopard-subtle p-3 space-y-2.5">
-            <div className="rounded-xl bg-white/90 p-2.5 flex items-center gap-2.5">
+            <div className="rounded-xl bg-white/92 p-2.5 flex items-center gap-2.5">
               <TigerEmblem size={32} />
               <div className="min-w-0">
                 <p className="text-xs font-extrabold text-[#1D140E] truncate">
                   {activeCashier || 'Kasir Utama'}
                 </p>
-                <p className="text-[10px] font-bold text-emerald-700 flex items-center gap-1">
-                  <Sparkles className="h-2.5 w-2.5" /> Admin Kasir Aktif
+                <p className="text-[10px] font-bold text-emerald-700 flex items-center gap-1 truncate">
+                  <Sparkles className="h-2.5 w-2.5 shrink-0" /> {adminUserEmail}
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => navigateTo('pos')}
-              className="w-full rounded-full bg-[#C81D1D] py-2 text-[11px] font-extrabold text-white transition hover:bg-[#A61414]"
-            >
-              Buka Mesin Kasir
-            </button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => navigateTo('pos')}
+                className="rounded-full bg-[#C81D1D] py-2 text-[11px] font-extrabold text-white transition hover:bg-[#A61414]"
+              >
+                Kasir
+              </button>
+              <button
+                type="button"
+                onClick={handleAdminLogout}
+                className="inline-flex items-center justify-center gap-1 rounded-full border border-[#8A5624]/25 bg-white py-2 text-[11px] font-extrabold text-[#1D140E] hover:bg-[#FAF2E2]"
+              >
+                <LogOut className="h-3 w-3" />
+                <span>Keluar</span>
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -656,10 +772,11 @@ export function App() {
               )}
               <button
                 type="button"
-                onClick={() => navigateTo('pos')}
-                className="rounded-full bg-[#D97724] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-2xs"
+                onClick={handleAdminLogout}
+                aria-label="Keluar Admin"
+                className="rounded-full border border-[#8A5624]/22 bg-white p-2 text-[#1D140E]"
               >
-                Kasir
+                <LogOut className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -689,7 +806,7 @@ export function App() {
                   onClick={() => navigateTo('kiosk-queue')}
                   className="rounded-full bg-white px-4 py-1 text-xs font-extrabold text-[#C81D1D] shadow-xs hover:bg-[#FAF2E2]"
                 >
-                  Terima &amp; Hitung Kembalian →
+                  Terima &amp; Hitung Kembalian
                 </button>
               </div>
             </motion.div>
@@ -697,7 +814,7 @@ export function App() {
         </AnimatePresence>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
-          {!snapshot || tabLoading ? (
+          {tabLoading ? (
             <TabSkeleton tab={activeTab} />
           ) : (
             <AnimatePresence mode="wait">
@@ -832,7 +949,7 @@ export function App() {
       </nav>
 
       {/* Receipt Modal */}
-      {snapshot && receiptTarget && (
+      {receiptTarget && (
         <ReceiptModal
           transaction={receiptTarget.tx}
           settings={snapshot.settings}

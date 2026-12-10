@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Coffee,
   Edit3,
   Flame,
   FolderPlus,
@@ -24,8 +25,6 @@ interface MenuManagerProps {
   onAddCategory: (cat: Category) => void;
   onDeleteCategory: (catId: string) => void;
 }
-
-const EMOJI_CHOICES = ['☕', '🍵', '🧋', '🍛', '🍜', '🥐', '🍰', '🥪', '🍨', '🥤'];
 
 export function MenuManager({
   categories,
@@ -56,7 +55,6 @@ export function MenuManager({
   // Category Modal State
   const [catModalOpen, setCatModalOpen] = useState(false);
   const [newCatName, setNewCatName] = useState('');
-  const [newCatEmoji, setNewCatEmoji] = useState('☕');
 
   const filteredMenus = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -170,7 +168,7 @@ export function MenuManager({
     onAddCategory({
       id: `cat-${Date.now()}`,
       name: newCatName.trim(),
-      emoji: newCatEmoji,
+      emoji: '',
       order: categories.length + 1,
     });
     setNewCatName('');
@@ -182,7 +180,7 @@ export function MenuManager({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1D140E]">
-            Kelola Menu Kafe
+            Kelola Menu Tjap Macan
           </h1>
           <p className="text-sm text-[#624D3C]">
             Tambah menu, unggah foto produk, tandai <strong>Best Seller</strong> /{' '}
@@ -236,7 +234,7 @@ export function MenuManager({
                 : 'border border-[#8A5624]/18 bg-white text-[#624D3C] hover:text-[#1D140E]'
             }`}
           >
-            🔥 Best Seller
+            Best Seller
           </button>
           <button
             type="button"
@@ -247,7 +245,7 @@ export function MenuManager({
                 : 'border border-[#8A5624]/18 bg-white text-[#624D3C] hover:text-[#1D140E]'
             }`}
           >
-            ✨ Menu Baru
+            Menu Baru
           </button>
 
           {categories.map((cat) => (
@@ -260,7 +258,7 @@ export function MenuManager({
               }`}
             >
               <button type="button" onClick={() => setFilterCat(cat.id)}>
-                {cat.emoji} {cat.name}
+                {cat.name}
               </button>
               {categories.length > 1 && (
                 <button
@@ -308,7 +306,7 @@ export function MenuManager({
                   {menu.imageUrl ? (
                     <img src={menu.imageUrl} alt={menu.name} className="h-full w-full object-cover" />
                   ) : (
-                    <span className="text-3xl">{cat?.emoji || '☕'}</span>
+                    <Coffee className="h-7 w-7 text-[#937A65]" />
                   )}
                 </div>
 
@@ -318,7 +316,7 @@ export function MenuManager({
                   </h3>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] font-bold text-[#B55B10]">
-                      {cat ? `${cat.emoji} ${cat.name}` : 'Tanpa Kategori'}
+                      {cat ? cat.name : 'Tanpa Kategori'}
                     </span>
                     {(menu.isBestSeller || menu.isFeatured) && (
                       <span className="inline-flex items-center gap-0.5 rounded-full bg-[#C81D1D]/12 px-2 py-0.5 text-[10px] font-extrabold text-[#C81D1D]">
@@ -473,7 +471,7 @@ export function MenuManager({
                     >
                       {categories.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.emoji} {c.name}
+                          {c.name}
                         </option>
                       ))}
                     </select>
@@ -577,7 +575,8 @@ export function MenuManager({
                       onChange={(e) => setIsBestSeller(e.target.checked)}
                       className="accent-[#C81D1D] h-4 w-4"
                     />
-                    🔥 Best Seller
+                    <Flame className="h-3.5 w-3.5" />
+                    Best Seller
                   </label>
                   <label className="inline-flex items-center gap-2 text-xs font-extrabold text-[#B55B10] cursor-pointer">
                     <input
@@ -586,7 +585,8 @@ export function MenuManager({
                       onChange={(e) => setIsNewMenu(e.target.checked)}
                       className="accent-[#D97724] h-4 w-4"
                     />
-                    ✨ Menu Baru
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Menu Baru
                   </label>
                 </div>
               </div>
@@ -638,26 +638,6 @@ export function MenuManager({
                 >
                   <X className="h-5 w-5" />
                 </button>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#1D140E] mb-1.5">Pilih Ikon</label>
-                <div className="flex flex-wrap gap-2">
-                  {EMOJI_CHOICES.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => setNewCatEmoji(em)}
-                      className={`h-9 w-9 rounded-xl text-lg transition ${
-                        newCatEmoji === em
-                          ? 'bg-[#D97724]/18 ring-2 ring-[#D97724]'
-                          : 'bg-[#FAF2E2] hover:bg-[#EFE0C5]'
-                      }`}
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               <div>

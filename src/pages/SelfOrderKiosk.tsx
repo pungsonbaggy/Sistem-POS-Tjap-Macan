@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Coffee,
   Flame,
   Minus,
   Plus,
@@ -26,6 +27,7 @@ import type {
 } from '../types/pos';
 import { formatIDR } from '../lib/storage';
 import { generateDynamicQrisCode, type DynamicQrisResult } from '../lib/qris';
+import { isFirebaseConfigured, subscribeCustomerKioskOrderFirestore } from '../lib/firebase';
 import tjapMacanLogo from '../assets/tjap-macan-logo.jpg';
 
 interface SelfOrderKioskProps {
@@ -71,13 +73,26 @@ export function SelfOrderKiosk({
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [selectedPayMethod, setSelectedPayMethod] = useState<'qris' | 'cash'>('qris');
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
+  const [liveFirestoreOrder, setLiveFirestoreOrder] = useState<KioskOrder | null>(null);
   const [qrisResult, setQrisResult] = useState<DynamicQrisResult | null>(null);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
 
-  const activeOrder = useMemo(
-    () => (activeOrderId ? kioskOrders.find((o) => o.id === activeOrderId) ?? null : null),
-    [activeOrderId, kioskOrders]
-  );
+  // Subscribe to customer's own order document in Cloud Firestore when Firebase is configured
+  useEffect(() => {
+    if (!activeOrderId || !isFirebaseConfigured()) {
+      queueMicrotask(() => setLiveFirestoreOrder(null));
+      return;
+    }
+    return subscribeCustomerKioskOrderFirestore(activeOrderId, (order) => {
+      setLiveFirestoreOrder(order);
+    });
+  }, [activeOrderId]);
+
+  const activeOrder = useMemo(() => {
+    if (!activeOrderId) return null;
+    if (liveFirestoreOrder && liveFirestoreOrder.id === activeOrderId) return liveFirestoreOrder;
+    return kioskOrders.find((o) => o.id === activeOrderId) ?? null;
+  }, [activeOrderId, kioskOrders, liveFirestoreOrder]);
 
   // Generate dynamic EMVCo QRIS whenever an active QRIS order is open
   useEffect(() => {
@@ -291,7 +306,7 @@ export function SelfOrderKiosk({
                   <QrCode className="h-3.5 w-3.5" />
                   <span>
                     {qrisResult?.isLiveMerchantQris
-                      ? 'QRIS Resmi Kafe • Nominal Terkunci Otomatis'
+                      ? 'QRIS Resmi Tjap Macan • Nominal Terkunci Otomatis'
                       : 'QRIS Dinamis EMVCo • Nominal Otomatis'}
                   </span>
                 </div>
@@ -561,7 +576,7 @@ export function SelfOrderKiosk({
           <div className="flex items-center gap-3.5">
             <img
               src={tjapMacanLogo}
-              alt="Logo Kafe Tjap Macan"
+              alt="Logo Tjap Macan"
               className="h-14 w-14 rounded-2xl object-cover border-2 border-[#D97724]/45 shadow-xs"
             />
             <div>
@@ -611,8 +626,8 @@ export function SelfOrderKiosk({
             {(
               [
                 { id: 'all', label: 'Semua Menu', accent: 'dark' },
-                { id: 'bestseller', label: '🔥 Best Seller', accent: 'crimson' },
-                { id: 'new', label: '✨ Menu Baru', accent: 'orange' },
+                { id: 'bestseller', label: 'Best Seller', accent: 'crimson' },
+                { id: 'new', label: 'Menu Baru', accent: 'orange' },
               ] as const
             ).map((pill) => {
               const active = filter === pill.id;
@@ -647,7 +662,7 @@ export function SelfOrderKiosk({
                     : 'border border-[#8A5624]/18 bg-white text-[#624D3C] hover:border-[#D97724]'
                 }`}
               >
-                {cat.emoji} {cat.name}
+                {cat.name}
               </button>
             ))}
           </div>
@@ -679,7 +694,12 @@ export function SelfOrderKiosk({
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                       ) : (
-                        <span className="text-4xl">{cat?.emoji || '☕'}</span>
+                        <div className="flex flex-col items-center gap-1.5 text-[#937A65]">
+                          <Coffee className="h-9 w-9 opacity-65" />
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider">
+                            {cat?.name || 'Tjap Macan'}
+                          </span>
+                        </div>
                       )}
 
                       <div className="absolute left-2 top-2 flex flex-wrap gap-1">
