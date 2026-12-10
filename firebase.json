@@ -1,6 +1,8 @@
 {
   "firestore": {
-    "rules": "firestore.rules"
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json",
+    "location": "asia-southeast2"
   },
   "hosting": {
     "public": "dist",
@@ -19,7 +21,16 @@
   "auth": {
     "providers": {
       "anonymous": true,
-      "emailPassword": true
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Tjap Macan",
+        "supportEmail": "morgenbrise.co@gmail.com",
+        "authorizedRedirectUris": [
+          "https://tjap-macan-pos.firebaseapp.com/__/auth/handler",
+          "https://tjap-macan-pos.web.app/__/auth/handler",
+          "http://localhost:5173"
+        ]
+      }
     }
   }
 }
