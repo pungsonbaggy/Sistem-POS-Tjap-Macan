@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Edit3, FolderPlus, Plus, Snowflake, Trash2, X } from 'lucide-react';
+import { Edit3, FolderPlus, Plus, RefreshCw, Snowflake, Trash2, X } from 'lucide-react';
 import type { Category, MenuItem, MenuVariant } from '../types';
 import { formatIDR } from '../lib/helpers';
+import { OFFICIAL_CATEGORIES, buildOfficialMenuItems } from '../lib/officialMenu';
 
 interface SimpleMenuManagerProps {
   categories: Category[];
@@ -34,6 +35,33 @@ export function SimpleMenuManager({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteMenuId, setConfirmDeleteMenuId] = useState<string | null>(null);
+  const [syncingOfficial, setSyncingOfficial] = useState(false);
+
+  const handleSyncOfficial = async () => {
+    if (syncingOfficial) return;
+    setSyncingOfficial(true);
+    setError(null);
+    try {
+      for (const cat of OFFICIAL_CATEGORIES) {
+        await onSaveCategory(cat);
+      }
+      const nextMenus = buildOfficialMenuItems(menus);
+      const keepIds = new Set(nextMenus.map((m) => m.id));
+      for (const m of nextMenus) {
+        await onSaveMenu(m);
+      }
+      // Remove excluded items (e.g. Dirty Latte / Mont Blanc) if they exist
+      for (const old of menus) {
+        if (!keepIds.has(old.id)) {
+          await onDeleteMenu(old.id);
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyinkronkan menu resmi.');
+    } finally {
+      setSyncingOfficial(false);
+    }
+  };
 
   const openAdd = () => {
     setEditing(null);
@@ -150,7 +178,16 @@ export function SimpleMenuManager({
             Tersinkron otomatis dengan database Cloud Firestore Tjap Macan.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={syncingOfficial}
+            onClick={handleSyncOfficial}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#D97724]/35 bg-[#FAF2E2] px-4 py-2 text-xs font-extrabold text-[#B55B10] disabled:opacity-55"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${syncingOfficial ? 'animate-spin' : ''}`} />
+            <span>{syncingOfficial ? 'Menyinkronkan...' : 'Terapkan Menu Resmi (16 Menu)'}</span>
+          </button>
           <button
             type="button"
             onClick={() => setCatOpen(true)}

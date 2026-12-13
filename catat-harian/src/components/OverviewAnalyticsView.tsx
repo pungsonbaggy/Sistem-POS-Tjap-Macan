@@ -154,7 +154,7 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
   return (
     <div className="space-y-4 sm:space-y-5 pb-10">
       {/* Header & Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#8A5624]/18 bg-white p-3.5 sm:p-4 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#8A5624]/18 bg-white p-3.5 sm:p-4 shadow-sm">
         <div>
           <h2 className="text-sm sm:text-base font-extrabold text-[#1D140E]">
             Overview Analitikal &amp; Laporan Harian
@@ -437,7 +437,7 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
       </div>
 
       {/* Real-time Read-only Daily Log List (Max 5 per page, newest first) */}
-      <div className="rounded-3xl border border-[#8A5624]/16 bg-white overflow-hidden shadow-2xs">
+      <div className="rounded-3xl border border-[#8A5624]/16 bg-white overflow-hidden shadow-sm">
         <div className="border-b border-[#8A5624]/12 px-4 py-3 flex items-center justify-between">
           <h3 className="text-xs sm:text-sm font-extrabold text-[#1D140E]">
             Laporan Harian Real-Time

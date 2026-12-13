@@ -258,7 +258,7 @@ export function LogbookRecorder({
                 onClick={() => handleMenuTap(menu)}
                 className={`card-hover flex flex-col justify-between rounded-2xl border p-3 text-left transition ${
                   menu.available
-                    ? 'border-[#8A5624]/16 bg-white shadow-2xs hover:border-[#D97724] active:scale-[0.98]'
+                    ? 'border-[#8A5624]/16 bg-white shadow-sm hover:border-[#D97724] active:scale-[0.98]'
                     : 'border-stone-200 bg-stone-50 opacity-55 cursor-not-allowed'
                 }`}
               >
@@ -538,7 +538,7 @@ export function LogbookRecorder({
       {/* Variant Picker Modal */}
       {variantTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
           onClick={() => setVariantTarget(null)}
         >
           <div

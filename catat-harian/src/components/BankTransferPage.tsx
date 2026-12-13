@@ -80,7 +80,7 @@ export function BankTransferPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-xs space-y-1">
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm space-y-1">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#ECA036]">
                 Penerima Resmi
               </p>

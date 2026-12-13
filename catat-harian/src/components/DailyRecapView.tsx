@@ -86,7 +86,7 @@ export function DailyRecapView({ logs, menus, onDeleteLog }: DailyRecapViewProps
   return (
     <div className="space-y-5 pb-10">
       {/* Top Filter & Export Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#8A5624]/18 bg-white p-4 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#8A5624]/18 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -205,7 +205,7 @@ export function DailyRecapView({ logs, menus, onDeleteLog }: DailyRecapViewProps
       </div>
 
       {/* Recorded Transactions List (Max 5 per page, newest first) */}
-      <div className="rounded-3xl border border-[#8A5624]/16 bg-white overflow-hidden shadow-2xs">
+      <div className="rounded-3xl border border-[#8A5624]/16 bg-white overflow-hidden shadow-sm">
         {filtered.length === 0 ? (
           <div className="p-10 text-center text-xs sm:text-sm font-bold text-[#624D3C]">
             Belum ada catatan transaksi untuk periode ini.
