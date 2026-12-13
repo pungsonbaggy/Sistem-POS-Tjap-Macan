@@ -28,6 +28,9 @@ export function SimpleMenuManager({
   const [description, setDescription] = useState('');
   const [newCatName, setNewCatName] = useState('');
   const [catOpen, setCatOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDeleteMenuId, setConfirmDeleteMenuId] = useState<string | null>(null);
 
   const openAdd = () => {
     setEditing(null);
@@ -49,32 +52,50 @@ export function SimpleMenuManager({
 
   const handleSaveMenu = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    await onSaveMenu({
-      id: editing?.id ?? `menu-${Date.now()}`,
-      name: name.trim(),
-      categoryId: categoryId || categories[0]?.id || 'cat-kopi',
-      price: Math.max(0, Number(price) || 0),
-      description: description.trim(),
-      imageUrl: editing?.imageUrl,
-      available: editing?.available ?? true,
-      variants: editing?.variants ?? [],
-      createdAt: editing?.createdAt ?? new Date().toISOString(),
-    });
-    setModalOpen(false);
+    if (!name.trim() || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onSaveMenu({
+        ...(editing ?? {}),
+        id: editing?.id ?? `menu-${Date.now()}`,
+        name: name.trim(),
+        categoryId: categoryId || categories[0]?.id || 'cat-kopi',
+        price: Math.max(0, Number(price) || 0),
+        description: description.trim(),
+        imageUrl: editing?.imageUrl,
+        available: editing?.available ?? true,
+        variants: editing?.variants ?? [],
+        createdAt: editing?.createdAt ?? new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      setModalOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan menu.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAddCat = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCatName.trim()) return;
-    await onSaveCategory({
-      id: `cat-${Date.now()}`,
-      name: newCatName.trim(),
-      emoji: '',
-      order: categories.length + 1,
-    });
-    setNewCatName('');
-    setCatOpen(false);
+    if (!newCatName.trim() || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onSaveCategory({
+        id: `cat-${Date.now()}`,
+        name: newCatName.trim(),
+        emoji: '',
+        order: categories.length + 1,
+      });
+      setNewCatName('');
+      setCatOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menambahkan kategori.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -147,14 +168,31 @@ export function SimpleMenuManager({
               >
                 <Edit3 className="h-3.5 w-3.5" />
               </button>
-              <button
-                type="button"
-                onClick={() => onDeleteMenu(m.id)}
-                aria-label={`Hapus ${m.name}`}
-                className="rounded-full bg-red-50 p-2 text-[#C81D1D]"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+              {confirmDeleteMenuId === m.id ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await onDeleteMenu(m.id);
+                      setConfirmDeleteMenuId(null);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Gagal menghapus menu.');
+                    }
+                  }}
+                  className="rounded-full bg-[#C81D1D] px-2.5 py-1 text-[11px] font-extrabold text-white"
+                >
+                  Hapus?
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteMenuId(m.id)}
+                  aria-label={`Hapus ${m.name}`}
+                  className="rounded-full bg-red-50 p-2 text-[#C81D1D]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
         ))}
@@ -229,11 +267,18 @@ export function SimpleMenuManager({
               </div>
             </div>
 
+            {error && (
+              <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-bold text-[#C81D1D]">
+                {error}
+              </div>
+            )}
+
             <button
               type="submit"
-              className="w-full rounded-full bg-[#C81D1D] py-3 text-xs font-extrabold text-white"
+              disabled={saving}
+              className="w-full rounded-full bg-[#C81D1D] py-3 text-xs font-extrabold text-white disabled:opacity-55"
             >
-              Simpan Menu
+              {saving ? 'Menyimpan...' : 'Simpan Menu'}
             </button>
           </form>
         </div>

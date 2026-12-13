@@ -204,6 +204,8 @@ export async function exportDailyLogsToExcel(
   link.href = url;
   const safeLabel = label.replace(/[^a-zA-Z0-9-_]/g, '-');
   link.download = `Catatan-Tjap-Macan-${safeLabel}.xlsx`;
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }

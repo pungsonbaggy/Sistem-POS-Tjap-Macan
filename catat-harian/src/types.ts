@@ -21,8 +21,12 @@ export interface MenuItem {
   description: string;
   imageUrl?: string;
   available: boolean;
+  isFeatured?: boolean;
+  isBestSeller?: boolean;
+  isNewMenu?: boolean;
   variants: MenuVariant[];
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface LogCartItem {

@@ -70,6 +70,7 @@ export function LoginScreen() {
             <input
               id="log-email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -85,6 +86,7 @@ export function LoginScreen() {
               <input
                 id="log-pass"
                 type={showPass ? 'text' : 'password'}
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -128,6 +130,10 @@ export function LoginScreen() {
           >
             Masuk dengan Akun Google
           </button>
+
+          <p className="text-center text-[11px] font-medium text-[#624D3C]">
+            Cukup masuk 1 kali per perangkat — sesi tetap tersimpan otomatis sampai Anda klik Keluar.
+          </p>
         </form>
       </div>
     </div>

@@ -128,6 +128,7 @@ export function LogbookRecorder({
     } catch {
       setError('Gagal memproses foto bukti pembayaran.');
     } finally {
+      e.target.value = '';
       setUploadingProof(false);
     }
   };
@@ -272,7 +273,7 @@ export function LogbookRecorder({
 
       {/* Right: Cashier Recording Form */}
       <div className="lg:col-span-5">
-        <div className="sticky top-4 rounded-3xl border border-[#8A5624]/20 bg-white shadow-md overflow-hidden">
+        <div className="sticky top-20 rounded-3xl border border-[#8A5624]/20 bg-white shadow-md overflow-hidden">
           <div className="bg-[#1D140E] px-5 py-3.5 text-white flex items-center justify-between">
             <h2 className="text-sm font-extrabold">Catat Pesanan Customer</h2>
             {cart.length > 0 && (
@@ -412,6 +413,8 @@ export function LogbookRecorder({
                 </label>
                 <input
                   type="number"
+                  min={0}
+                  inputMode="numeric"
                   value={cashInput}
                   onChange={(e) => setCashInput(e.target.value)}
                   placeholder={total > 0 ? String(total) : '0'}

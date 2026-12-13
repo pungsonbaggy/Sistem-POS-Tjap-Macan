@@ -62,8 +62,11 @@ export function App() {
     const unsubCat = subscribeCatalog({
       onCategories: setCategories,
       onMenus: setMenus,
+      onError: (err) => showToast(`Gagal memuat menu: ${err.message}`),
     });
-    const unsubLogs = subscribeDailyLogs(setLogs);
+    const unsubLogs = subscribeDailyLogs(setLogs, (err) =>
+      showToast(`Gagal memuat catatan: ${err.message}`)
+    );
     return () => {
       unsubCat();
       unsubLogs();

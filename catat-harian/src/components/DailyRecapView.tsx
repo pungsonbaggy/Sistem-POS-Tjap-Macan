@@ -23,6 +23,7 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
   const [showAllDates, setShowAllDates] = useState(false);
   const [methodFilter, setMethodFilter] = useState<'all' | PaymentMethod>('all');
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [zoomProof, setZoomProof] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -48,9 +49,12 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
   const handleExportExcel = async () => {
     if (filtered.length === 0) return;
     setExporting(true);
+    setExportError(null);
     try {
       const label = showAllDates ? 'Semua-Tanggal' : selectedDate;
       await exportDailyLogsToExcel(filtered, label);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Gagal membuat file Excel.');
     } finally {
       setExporting(false);
     }
@@ -121,6 +125,15 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
           <span>{exporting ? 'Menyiapkan Excel...' : 'Export Excel (.xlsx + Foto)'}</span>
         </button>
       </div>
+
+      {exportError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-[#C81D1D]"
+        >
+          {exportError}
+        </div>
+      )}
 
       {/* 4 Summary Cards */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
@@ -274,6 +287,7 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
             <button
               type="button"
               onClick={() => setZoomProof(null)}
+              aria-label="Tutup pratinjau foto"
               className="absolute -top-10 right-0 rounded-full bg-white p-2 text-[#1D140E]"
             >
               <X className="h-4 w-4" />

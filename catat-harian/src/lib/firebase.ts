@@ -1,6 +1,8 @@
 import { initializeApp, getApps } from 'firebase/app';
 import {
   getAuth,
+  browserLocalPersistence,
+  setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
@@ -32,6 +34,7 @@ const firebaseConfig = {
 
 const app = getApps()[0] ?? initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+void setPersistence(auth, browserLocalPersistence);
 export const db = getFirestore(app);
 
 function stripUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
@@ -83,17 +86,23 @@ export function subscribeAuth(cb: (user: User | null) => void): () => void {
 export function subscribeCatalog(callbacks: {
   onCategories: (cats: Category[]) => void;
   onMenus: (menus: MenuItem[]) => void;
+  onError?: (err: Error) => void;
 }): () => void {
   const unsubCats = onSnapshot(
     query(collection(db, 'categories'), orderBy('order', 'asc')),
     (snap) => {
       callbacks.onCategories(snap.docs.map((d) => d.data() as Category));
-    }
+    },
+    (err) => callbacks.onError?.(err)
   );
 
-  const unsubMenus = onSnapshot(collection(db, 'menus'), (snap) => {
-    callbacks.onMenus(snap.docs.map((d) => d.data() as MenuItem));
-  });
+  const unsubMenus = onSnapshot(
+    collection(db, 'menus'),
+    (snap) => {
+      callbacks.onMenus(snap.docs.map((d) => d.data() as MenuItem));
+    },
+    (err) => callbacks.onError?.(err)
+  );
 
   return () => {
     unsubCats();
@@ -101,12 +110,16 @@ export function subscribeCatalog(callbacks: {
   };
 }
 
-export function subscribeDailyLogs(onLogs: (logs: DailyLog[]) => void): () => void {
+export function subscribeDailyLogs(
+  onLogs: (logs: DailyLog[]) => void,
+  onError?: (err: Error) => void
+): () => void {
   return onSnapshot(
     query(collection(db, 'dailyLogs'), orderBy('createdAt', 'desc')),
     (snap) => {
       onLogs(snap.docs.map((d) => d.data() as DailyLog));
-    }
+    },
+    (err) => onError?.(err)
   );
 }
 

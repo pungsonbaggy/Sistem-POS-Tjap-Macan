@@ -60,7 +60,13 @@ export function compressImageFile(file: File, maxSize = 540, quality = 0.72): Pr
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+        let q = quality;
+        let dataUrl = canvas.toDataURL('image/jpeg', q);
+        while (dataUrl.length > 350000 && q > 0.35) {
+          q -= 0.12;
+          dataUrl = canvas.toDataURL('image/jpeg', q);
+        }
+        resolve(dataUrl);
       };
       img.onerror = () => reject(new Error('Gagal membaca gambar'));
       img.src = reader.result as string;
