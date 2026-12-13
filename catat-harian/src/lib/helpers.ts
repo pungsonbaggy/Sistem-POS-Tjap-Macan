@@ -1,4 +1,9 @@
+import { Buffer } from 'buffer';
 import jpeg from 'jpeg-js';
+
+if (typeof (globalThis as { Buffer?: typeof Buffer }).Buffer === 'undefined') {
+  (globalThis as { Buffer?: typeof Buffer }).Buffer = Buffer;
+}
 
 export function formatIDR(amount: number): string {
   const safe = Math.round(Number.isFinite(amount) ? amount : 0);
@@ -93,7 +98,12 @@ function resizeRgba(
 }
 
 function compressJpegPureJs(bytes: Uint8Array, maxSize: number, qualityPercent: number): string {
-  const decoded = jpeg.decode(bytes, { useTArray: true, formatAsRGBA: true });
+  const decoded = jpeg.decode(bytes, {
+    useTArray: true,
+    formatAsRGBA: true,
+    maxResolutionInMP: 40,
+    maxMemoryUsageInMB: 256,
+  });
   const resized = resizeRgba(decoded.data, decoded.width, decoded.height, maxSize);
 
   for (const q of [qualityPercent, 58, 42]) {
@@ -101,7 +111,9 @@ function compressJpegPureJs(bytes: Uint8Array, maxSize: number, qualityPercent: 
       { data: resized.data, width: resized.width, height: resized.height },
       q
     );
-    const dataUrl = `data:image/jpeg;base64,${uint8ToBase64(encoded.data)}`;
+    const outBytes =
+      encoded.data instanceof Uint8Array ? encoded.data : new Uint8Array(encoded.data);
+    const dataUrl = `data:image/jpeg;base64,${uint8ToBase64(outBytes)}`;
     if (dataUrl.length <= 360000 || q === 42) {
       return dataUrl;
     }
@@ -168,7 +180,14 @@ export async function compressImageFile(
   const isJpeg = bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xd8;
 
   if (isJpeg) {
-    return compressJpegPureJs(bytes, maxSize, Math.round(quality * 100));
+    // Yield a frame so "Memproses..." UI paints cleanly on slower tablets
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+      return compressJpegPureJs(bytes, maxSize, Math.round(quality * 100));
+    } catch {
+      const rawDataUrl = await readFileAsDataUrl(file);
+      return compressViaCanvas(rawDataUrl, maxSize, quality);
+    }
   }
 
   const rawDataUrl = await readFileAsDataUrl(file);
