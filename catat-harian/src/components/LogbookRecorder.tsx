@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Coffee,
+  Image as ImageIcon,
   Minus,
   Plus,
   Search,
@@ -127,8 +128,10 @@ export function LogbookRecorder({
     try {
       const compressed = await compressImageFile(file, 540, 0.72);
       setProofImageUrl(compressed);
-    } catch {
-      setError('Gagal memproses foto bukti pembayaran.');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Gagal memproses foto bukti pembayaran.'
+      );
     } finally {
       e.target.value = '';
       setUploadingProof(false);
@@ -495,24 +498,40 @@ export function LogbookRecorder({
                   className="mx-auto max-h-40 rounded-xl border border-[#8A5624]/20 bg-white object-contain"
                 />
               ) : (
-                <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#8A5624]/25 bg-white py-4 px-3 text-center hover:border-[#D97724]">
-                  <Camera className="h-6 w-6 text-[#D97724]" />
-                  <span className="text-xs font-extrabold text-[#1D140E]">
-                    {uploadingProof
-                      ? 'Memproses foto...'
-                      : 'Ambil Foto / Pilih Bukti Pembayaran'}
-                  </span>
-                  <span className="text-[10px] text-[#624D3C]">
-                    Otomatis ikut tertanam di file Excel (.xlsx) saat export
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handleProofPick}
-                    className="hidden"
-                  />
-                </label>
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#8A5624]/25 bg-white py-3.5 px-2 text-center hover:border-[#D97724]">
+                      <Camera className="h-5 w-5 text-[#D97724]" />
+                      <span className="text-[11px] font-extrabold text-[#1D140E]">
+                        {uploadingProof ? 'Memproses...' : 'Kamera Langsung'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={handleProofPick}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#8A5624]/25 bg-white py-3.5 px-2 text-center hover:border-[#D97724]">
+                      <ImageIcon className="h-5 w-5 text-[#C81D1D]" />
+                      <span className="text-[11px] font-extrabold text-[#1D140E]">
+                        {uploadingProof ? 'Memproses...' : 'Pilih dari Galeri'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleProofPick}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                  <p className="text-center text-[10px] text-[#624D3C]">
+                    Jika kamera tablet menghasilkan gambar hijau, foto dulu lewat aplikasi Kamera
+                    lalu pilih lewat <strong>Pilih dari Galeri</strong>.
+                  </p>
+                </div>
               )}
             </div>
 

@@ -33,16 +33,51 @@ export function formatTimeOnlyID(iso: string): string {
   }).format(new Date(iso));
 }
 
-/**
- * Compresses an uploaded/captured image into a lean JPEG Data URL (~35-65KB)
- * so it saves reliably in Cloud Firestore and embeds cleanly in Excel .xlsx cells.
- */
-export function compressImageFile(file: File, maxSize = 540, quality = 0.72): Promise<string> {
+function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new Error('Gagal memuat file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function isCorruptedGreenFrame(ctx: CanvasRenderingContext2D, w: number, h: number): boolean {
+  try {
+    const sample = ctx.getImageData(0, 0, Math.min(w, 64), Math.min(h, 64)).data;
+    let greenDominant = 0;
+    const totalPixels = sample.length / 4;
+    for (let i = 0; i < sample.length; i += 4) {
+      const r = sample[i];
+      const g = sample[i + 1];
+      const b = sample[i + 2];
+      if (g > 150 && r < 40 && b < 40) greenDominant++;
+    }
+    return totalPixels > 0 && greenDominant / totalPixels > 0.9;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Compresses an uploaded/captured image into a lean JPEG Data URL (< 350KB)
+ * using software-backed Canvas2D (`willReadFrequently: true`) to avoid
+ * green-frame GPU texture corruption on older MediaTek Android tablets.
+ */
+export async function compressImageFile(
+  file: File,
+  maxSize = 540,
+  quality = 0.72
+): Promise<string> {
+  const rawDataUrl = await readFileAsDataUrl(file);
+
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = async () => {
+      try {
+        if (typeof img.decode === 'function') {
+          await img.decode().catch(() => undefined);
+        }
         const canvas = document.createElement('canvas');
         let { width, height } = img;
         if (width > height && width > maxSize) {
@@ -52,14 +87,38 @@ export function compressImageFile(file: File, maxSize = 540, quality = 0.72): Pr
           width = Math.round((width * maxSize) / height);
           height = maxSize;
         }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
+        canvas.width = Math.max(1, width);
+        canvas.height = Math.max(1, height);
+
+        // Force CPU-backed Canvas2D to prevent GPU YUV green-screen bug on MediaTek tablets
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) {
-          reject(new Error('Canvas tidak didukung browser'));
+          if (rawDataUrl.length <= 380000) {
+            resolve(rawDataUrl);
+          } else {
+            reject(new Error('Canvas tidak didukung browser'));
+          }
           return;
         }
-        ctx.drawImage(img, 0, 0, width, height);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        // If hardware JPEG decoder still produced a solid green frame and raw file fits, use raw
+        if (isCorruptedGreenFrame(ctx, canvas.width, canvas.height)) {
+          if (rawDataUrl.length <= 380000) {
+            resolve(rawDataUrl);
+            return;
+          }
+          reject(
+            new Error(
+              'Kamera browser tablet menghasilkan gambar hijau. Gunakan tombol Galeri setelah memfoto lewat aplikasi Kamera tablet.'
+            )
+          );
+          return;
+        }
+
         let q = quality;
         let dataUrl = canvas.toDataURL('image/jpeg', q);
         while (dataUrl.length > 350000 && q > 0.35) {
@@ -67,11 +126,11 @@ export function compressImageFile(file: File, maxSize = 540, quality = 0.72): Pr
           dataUrl = canvas.toDataURL('image/jpeg', q);
         }
         resolve(dataUrl);
-      };
-      img.onerror = () => reject(new Error('Gagal membaca gambar'));
-      img.src = reader.result as string;
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error('Gagal memproses gambar'));
+      }
     };
-    reader.onerror = () => reject(new Error('Gagal memuat file'));
-    reader.readAsDataURL(file);
+    img.onerror = () => reject(new Error('Gagal membaca gambar'));
+    img.src = rawDataUrl;
   });
 }
