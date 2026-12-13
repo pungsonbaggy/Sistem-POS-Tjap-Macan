@@ -17,6 +17,40 @@ import { exportDailyLogsToExcel } from '../lib/excelExport';
 
 const PAGE_SIZE = 5;
 
+const MONTH_NAMES_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+function formatMonthLabelID(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m || m < 1 || m > 12) return ym;
+  return `${MONTH_NAMES_ID[m - 1]} ${y}`;
+}
+
+function buildMonthOptions(todayKey: string, existingDateKeys: string[]): string[] {
+  const set = new Set<string>();
+  const [y, m] = todayKey.split('-').map(Number);
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    set.add(d.toISOString().slice(0, 7));
+  }
+  for (const dk of existingDateKeys) {
+    if (dk && dk.length >= 7) set.add(dk.slice(0, 7));
+  }
+  return Array.from(set).sort((a, b) => b.localeCompare(a));
+}
+
 interface DailyRecapViewProps {
   logs: DailyLog[];
   menus: MenuItem[];
@@ -42,6 +76,11 @@ export function DailyRecapView({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+
+  const monthOptions = useMemo(
+    () => buildMonthOptions(todayKey, logs.map((l) => l.dateKey)),
+    [todayKey, logs]
+  );
 
   const filtered = useMemo(() => {
     return logs
@@ -140,30 +179,42 @@ export function DailyRecapView({
             />
           </label>
 
-          <label
+          <div
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${
               filterMode === 'month'
                 ? 'border-[#D97724] bg-[#D97724] text-white'
                 : 'border-[#8A5624]/20 bg-[#FAF2E2]/60 text-[#1D140E]'
             }`}
           >
-            <span>Per Bulan:</span>
-            <input
-              type="month"
-              aria-label="Pilih bulan rekap"
-              value={selectedMonth}
+            <button
+              type="button"
               onClick={() => {
                 setFilterMode('month');
                 setPage(1);
               }}
+              className="font-extrabold"
+            >
+              Per Bulan:
+            </button>
+            <select
+              aria-label="Pilih bulan rekap"
+              value={selectedMonth}
               onChange={(e) => {
                 setSelectedMonth(e.target.value);
                 setFilterMode('month');
                 setPage(1);
               }}
-              className="bg-transparent text-xs font-bold focus:outline-none"
-            />
-          </label>
+              className={`bg-transparent text-xs font-bold focus:outline-none ${
+                filterMode === 'month' ? 'text-white' : 'text-[#1D140E]'
+              }`}
+            >
+              {monthOptions.map((ym) => (
+                <option key={ym} value={ym} className="text-[#1D140E] bg-white">
+                  {formatMonthLabelID(ym)}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <button
             type="button"
@@ -397,7 +448,7 @@ export function DailyRecapView({
                   className="inline-flex items-center gap-1 rounded-full border border-[#8A5624]/22 bg-white px-3 py-1.5 text-xs font-extrabold text-[#1D140E] disabled:opacity-40"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
-                  <span>Previous</span>
+                  <span>Back</span>
                 </button>
                 <button
                   type="button"

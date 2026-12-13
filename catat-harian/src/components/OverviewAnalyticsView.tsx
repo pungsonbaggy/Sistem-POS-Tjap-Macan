@@ -20,6 +20,40 @@ interface OverviewAnalyticsViewProps {
   menus: MenuItem[];
 }
 
+const MONTH_NAMES_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+function formatMonthLabelID(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m || m < 1 || m > 12) return ym;
+  return `${MONTH_NAMES_ID[m - 1]} ${y}`;
+}
+
+function buildMonthOptions(todayKey: string, existingDateKeys: string[]): string[] {
+  const set = new Set<string>();
+  const [y, m] = todayKey.split('-').map(Number);
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    set.add(d.toISOString().slice(0, 7));
+  }
+  for (const dk of existingDateKeys) {
+    if (dk && dk.length >= 7) set.add(dk.slice(0, 7));
+  }
+  return Array.from(set).sort((a, b) => b.localeCompare(a));
+}
+
 export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyticsViewProps) {
   const todayKey = getTodayDateKey();
   const currentMonthKey = todayKey.slice(0, 7);
@@ -28,6 +62,11 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
   const [selectedMonth, setSelectedMonth] = useState(currentMonthKey);
   const [methodFilter, setMethodFilter] = useState<'all' | PaymentMethod>('all');
   const [page, setPage] = useState(1);
+
+  const monthOptions = useMemo(
+    () => buildMonthOptions(todayKey, items.map((i) => i.dateKey)),
+    [todayKey, items]
+  );
 
   const filtered = useMemo(() => {
     return items
@@ -74,16 +113,54 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
     };
   }, [filtered]);
 
-  // Last 7 days trend from all real-time items
+  // Dynamic trend chart synced to active filter (selectedMonth, selectedDate, or last 7 days)
   const dailyTrend = useMemo(() => {
+    const methodMatched = items.filter((item) => {
+      if (methodFilter === 'all') return true;
+      if (methodFilter === 'transfer') {
+        return item.paymentMethod === 'transfer' || item.paymentMethod === 'qris';
+      }
+      return item.paymentMethod === methodFilter;
+    });
+
+    if (filterMode === 'month') {
+      const buckets: Array<{ key: string; label: string; minDay: number; maxDay: number; value: number }> = [
+        { key: 'b1', label: '1-5', minDay: 1, maxDay: 5, value: 0 },
+        { key: 'b2', label: '6-10', minDay: 6, maxDay: 10, value: 0 },
+        { key: 'b3', label: '11-15', minDay: 11, maxDay: 15, value: 0 },
+        { key: 'b4', label: '16-20', minDay: 16, maxDay: 20, value: 0 },
+        { key: 'b5', label: '21-25', minDay: 21, maxDay: 25, value: 0 },
+        { key: 'b6', label: '26-31', minDay: 26, maxDay: 31, value: 0 },
+      ];
+      for (const item of methodMatched) {
+        if (!item.dateKey.startsWith(selectedMonth)) continue;
+        const dayNum = Number(item.dateKey.slice(8, 10));
+        const bucket = buckets.find((b) => dayNum >= b.minDay && dayNum <= b.maxDay);
+        if (bucket) bucket.value += item.total;
+      }
+      const entries = buckets.map((b) => ({
+        dateKey: `${selectedMonth} (${b.label})`,
+        label: `Tgl ${b.label}`,
+        value: b.value,
+        highlight: false,
+      }));
+      const maxVal = Math.max(1, ...entries.map((e) => e.value));
+      return {
+        title: `Tren Omzet ${formatMonthLabelID(selectedMonth)}`,
+        entries,
+        maxVal,
+      };
+    }
+
+    const anchorKey = filterMode === 'day' ? selectedDate : todayKey;
     const map = new Map<string, number>();
-    const [y, m, day] = todayKey.split('-').map(Number);
+    const [y, m, day] = anchorKey.split('-').map(Number);
     for (let i = 6; i >= 0; i--) {
       const d = new Date(Date.UTC(y, m - 1, day - i));
       const key = d.toISOString().slice(0, 10);
       map.set(key, 0);
     }
-    for (const item of items) {
+    for (const item of methodMatched) {
       if (map.has(item.dateKey)) {
         map.set(item.dateKey, (map.get(item.dateKey) ?? 0) + item.total);
       }
@@ -92,10 +169,18 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
       dateKey,
       label: dateKey.slice(5),
       value,
+      highlight: dateKey === anchorKey,
     }));
     const maxVal = Math.max(1, ...entries.map((e) => e.value));
-    return { entries, maxVal };
-  }, [items, todayKey]);
+    return {
+      title:
+        filterMode === 'day' && selectedDate !== todayKey
+          ? `Tren Omzet 7 Hari (s/d ${selectedDate})`
+          : 'Tren Omzet 7 Hari Terakhir',
+      entries,
+      maxVal,
+    };
+  }, [items, filterMode, selectedDate, selectedMonth, todayKey, methodFilter]);
 
   // Sales per menu for Best Seller report
   const salesByMenu = useMemo(() => {
@@ -205,30 +290,42 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
             />
           </label>
 
-          <label
+          <div
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] sm:text-xs font-bold ${
               filterMode === 'month'
                 ? 'border-[#D97724] bg-[#D97724] text-white'
                 : 'border-[#8A5624]/20 bg-[#FAF2E2]/60 text-[#1D140E]'
             }`}
           >
-            <span>Per Bulan:</span>
-            <input
-              type="month"
-              aria-label="Pilih bulan overview"
-              value={selectedMonth}
+            <button
+              type="button"
               onClick={() => {
                 setFilterMode('month');
                 setPage(1);
               }}
+              className="font-extrabold"
+            >
+              Per Bulan:
+            </button>
+            <select
+              aria-label="Pilih bulan overview"
+              value={selectedMonth}
               onChange={(e) => {
                 setSelectedMonth(e.target.value);
                 setFilterMode('month');
                 setPage(1);
               }}
-              className="bg-transparent text-[11px] sm:text-xs font-bold focus:outline-none"
-            />
-          </label>
+              className={`bg-transparent text-[11px] sm:text-xs font-bold focus:outline-none ${
+                filterMode === 'month' ? 'text-white' : 'text-[#1D140E]'
+              }`}
+            >
+              {monthOptions.map((ym) => (
+                <option key={ym} value={ym} className="text-[#1D140E] bg-white">
+                  {formatMonthLabelID(ym)}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <button
             type="button"
@@ -307,7 +404,7 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
             <div className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-[#D97724]" />
               <h3 className="text-xs sm:text-sm font-extrabold text-[#1D140E]">
-                Tren Omzet 7 Hari Terakhir
+                {dailyTrend.title}
               </h3>
             </div>
             <span className="text-[11px] font-bold text-[#624D3C]">Real-time</span>
@@ -315,8 +412,7 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
 
           <div className="flex h-32 sm:h-44 items-end gap-2 pt-3">
             {dailyTrend.entries.map((bar) => {
-              const pct = Math.max(6, Math.round((bar.value / dailyTrend.maxVal) * 100));
-              const isToday = bar.dateKey === todayKey;
+              const pct = bar.value > 0 ? Math.max(10, Math.round((bar.value / dailyTrend.maxVal) * 100)) : 4;
               return (
                 <div
                   key={bar.dateKey}
@@ -328,7 +424,11 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
                   <div
                     style={{ height: `${pct}%` }}
                     className={`w-full rounded-t-xl transition-all duration-500 ${
-                      isToday ? 'bg-[#C81D1D]' : 'bg-[#D97724]/80 hover:bg-[#D97724]'
+                      bar.value === 0
+                        ? 'bg-[#8A5624]/15'
+                        : bar.highlight
+                        ? 'bg-[#C81D1D]'
+                        : 'bg-[#D97724]/80 hover:bg-[#D97724]'
                     }`}
                     title={`${bar.dateKey}: ${formatIDR(bar.value)}`}
                   />
@@ -553,7 +653,7 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
                     className="inline-flex items-center gap-1 rounded-full border border-[#8A5624]/22 bg-white px-3 py-1.5 text-xs font-extrabold text-[#1D140E] disabled:opacity-40"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
-                    <span>Previous</span>
+                    <span>Back</span>
                   </button>
                   <button
                     type="button"
