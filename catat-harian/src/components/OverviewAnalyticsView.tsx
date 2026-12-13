@@ -22,15 +22,18 @@ interface OverviewAnalyticsViewProps {
 
 export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyticsViewProps) {
   const todayKey = getTodayDateKey();
+  const currentMonthKey = todayKey.slice(0, 7);
+  const [filterMode, setFilterMode] = useState<'day' | 'month' | 'all'>('day');
   const [selectedDate, setSelectedDate] = useState(todayKey);
-  const [showAllDates, setShowAllDates] = useState(false);
+  const [selectedMonth, setSelectedMonth] = useState(currentMonthKey);
   const [methodFilter, setMethodFilter] = useState<'all' | PaymentMethod>('all');
   const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
     return items
       .filter((item) => {
-        if (!showAllDates && item.dateKey !== selectedDate) return false;
+        if (filterMode === 'day' && item.dateKey !== selectedDate) return false;
+        if (filterMode === 'month' && !item.dateKey.startsWith(selectedMonth)) return false;
         if (methodFilter !== 'all') {
           if (methodFilter === 'transfer') {
             return item.paymentMethod === 'transfer' || item.paymentMethod === 'qris';
@@ -40,7 +43,7 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
         return true;
       })
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [items, selectedDate, showAllDates, methodFilter]);
+  }, [items, filterMode, selectedDate, selectedMonth, methodFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -168,12 +171,12 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
           <button
             type="button"
             onClick={() => {
-              setShowAllDates(false);
+              setFilterMode('day');
               setSelectedDate(todayKey);
               setPage(1);
             }}
             className={`rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-extrabold ${
-              !showAllDates && selectedDate === todayKey
+              filterMode === 'day' && selectedDate === todayKey
                 ? 'bg-[#1D140E] text-white'
                 : 'bg-[#FAF2E2] text-[#624D3C]'
             }`}
@@ -181,14 +184,46 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
             Hari Ini
           </button>
 
-          <label className="inline-flex items-center gap-1 rounded-full border border-[#8A5624]/20 bg-[#FAF2E2]/60 px-2.5 py-1 text-[11px] sm:text-xs font-bold text-[#1D140E]">
+          <label
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] sm:text-xs font-bold ${
+              filterMode === 'day' && selectedDate !== todayKey
+                ? 'border-[#1D140E] bg-[#1D140E] text-white'
+                : 'border-[#8A5624]/20 bg-[#FAF2E2]/60 text-[#1D140E]'
+            }`}
+          >
             <Calendar className="h-3.5 w-3.5 text-[#D97724]" />
             <input
               type="date"
+              aria-label="Pilih tanggal"
               value={selectedDate}
               onChange={(e) => {
                 setSelectedDate(e.target.value);
-                setShowAllDates(false);
+                setFilterMode('day');
+                setPage(1);
+              }}
+              className="bg-transparent text-[11px] sm:text-xs font-bold focus:outline-none"
+            />
+          </label>
+
+          <label
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] sm:text-xs font-bold ${
+              filterMode === 'month'
+                ? 'border-[#D97724] bg-[#D97724] text-white'
+                : 'border-[#8A5624]/20 bg-[#FAF2E2]/60 text-[#1D140E]'
+            }`}
+          >
+            <span>Per Bulan:</span>
+            <input
+              type="month"
+              aria-label="Pilih bulan overview"
+              value={selectedMonth}
+              onClick={() => {
+                setFilterMode('month');
+                setPage(1);
+              }}
+              onChange={(e) => {
+                setSelectedMonth(e.target.value);
+                setFilterMode('month');
                 setPage(1);
               }}
               className="bg-transparent text-[11px] sm:text-xs font-bold focus:outline-none"
@@ -198,11 +233,11 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
           <button
             type="button"
             onClick={() => {
-              setShowAllDates(true);
+              setFilterMode('all');
               setPage(1);
             }}
             className={`rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-extrabold ${
-              showAllDates ? 'bg-[#1D140E] text-white' : 'bg-[#FAF2E2] text-[#624D3C]'
+              filterMode === 'all' ? 'bg-[#1D140E] text-white' : 'bg-[#FAF2E2] text-[#624D3C]'
             }`}
           >
             Semua Tanggal
@@ -476,7 +511,7 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
                         {item.paymentMethod === 'cash' ? 'TUNAI' : 'TRANSFER'}
                       </span>
                       <span className="text-[11px] font-semibold text-[#624D3C]">
-                        {showAllDates
+                        {filterMode !== 'day'
                           ? formatDateTimeID(item.createdAt)
                           : formatTimeOnlyID(item.createdAt)}
                       </span>
