@@ -76,3 +76,38 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Thermal receipt printing rules (58mm / 80mm, auto height for unlimited items) */
+@media print {
+  @page {
+    margin: 0;
+    size: auto;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #thermal-receipt-print,
+  #thermal-receipt-print * {
+    visibility: visible !important;
+  }
+
+  #thermal-receipt-print {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: var(--receipt-width, 58mm) !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 3.5mm !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+}

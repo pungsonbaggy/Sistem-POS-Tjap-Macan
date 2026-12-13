@@ -35,6 +35,7 @@ import { SimpleMenuManager } from './components/SimpleMenuManager';
 import { HomeView } from './components/HomeView';
 import { OverviewAnalyticsView } from './components/OverviewAnalyticsView';
 import { BankTransferPage } from './components/BankTransferPage';
+import { ReceiptModal } from './components/ReceiptModal';
 
 type Tab = 'home' | 'overview' | 'transfer' | 'record' | 'recap' | 'menu';
 
@@ -53,6 +54,8 @@ export function App() {
   const [logsServerSynced, setLogsServerSynced] = useState(false);
   const [logsError, setLogsError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [receiptLog, setReceiptLog] = useState<DailyLog | null>(null);
+  const [receiptJustSaved, setReceiptJustSaved] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -252,6 +255,8 @@ export function App() {
             recordedBy={adminEmail ?? 'Admin'}
             onSaveLog={async (entry) => {
               await saveDailyLog(entry);
+              setReceiptLog(entry);
+              setReceiptJustSaved(true);
               showToast('Catatan transaksi tersimpan ke Firebase');
             }}
             onGoToMenu={() => setActiveTab('menu')}
@@ -268,6 +273,10 @@ export function App() {
             <DailyRecapView
               logs={logs}
               menus={menus}
+              onPrintReceipt={(log) => {
+                setReceiptLog(log);
+                setReceiptJustSaved(false);
+              }}
               onDeleteLog={async (id) => {
                 await removeDailyLog(id);
                 showToast('Catatan dihapus');
@@ -298,6 +307,12 @@ export function App() {
           />
         )}
       </main>
+
+      <ReceiptModal
+        log={receiptLog}
+        justSaved={receiptJustSaved}
+        onClose={() => setReceiptLog(null)}
+      />
 
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-[#1D140E] px-4 py-2.5 text-xs font-extrabold text-white shadow-xl">

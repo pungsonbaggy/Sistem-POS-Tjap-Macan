@@ -7,6 +7,7 @@ import {
   Download,
   Image as ImageIcon,
   ArrowLeftRight,
+  Printer,
   Trash2,
   X,
 } from 'lucide-react';
@@ -19,10 +20,16 @@ const PAGE_SIZE = 5;
 interface DailyRecapViewProps {
   logs: DailyLog[];
   menus: MenuItem[];
+  onPrintReceipt: (log: DailyLog) => void;
   onDeleteLog: (logId: string) => Promise<void>;
 }
 
-export function DailyRecapView({ logs, menus, onDeleteLog }: DailyRecapViewProps) {
+export function DailyRecapView({
+  logs,
+  menus,
+  onPrintReceipt,
+  onDeleteLog,
+}: DailyRecapViewProps) {
   const todayKey = getTodayDateKey();
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
   const [showAllDates, setShowAllDates] = useState(false);
@@ -286,10 +293,19 @@ export function DailyRecapView({ logs, menus, onDeleteLog }: DailyRecapViewProps
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
                   <span className="font-num text-base font-extrabold text-[#1D140E]">
                     {formatIDR(log.total)}
                   </span>
+
+                  <button
+                    type="button"
+                    onClick={() => onPrintReceipt(log)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#8A5624]/22 bg-[#FAF2E2]/80 px-3 py-1.5 text-[11px] font-extrabold text-[#1D140E] hover:bg-[#FAF2E2]"
+                  >
+                    <Printer className="h-3.5 w-3.5 text-[#D97724]" />
+                    <span>Struk</span>
+                  </button>
 
                   {confirmDeleteId === log.id ? (
                     <button
