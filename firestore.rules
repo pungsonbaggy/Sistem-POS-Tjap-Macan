@@ -59,6 +59,17 @@ rules_version = '2';
 //      - queueCounter: number (optional, 0..1000000)
 //      - createdAt / updatedAt: timestamp | ISO-8601 string (optional)
 //
+//    Document ID: promo
+//    Access: Public read (for Kiosk & Cashier promo banner/auto-discount);
+//            Admin-only create/update/delete.
+//    Fields:
+//      - enabled: bool (required)
+//      - name: string (required, 0..100 chars)
+//      - discountType: string (required, 'percent' | 'nominal')
+//      - discountValue: number (required, 0..100000000)
+//      - updatedAt: timestamp | ISO-8601 string | null (optional)
+//      - updatedBy: string | null (optional, 0..120 chars)
+//
 // 3. Collection: categories
 //    Document ID: {categoryId}
 //    Access: Public read (Kiosk & IG catalog); Admin-only create/update/delete.
@@ -78,6 +89,7 @@ rules_version = '2';
 //      - name: string (required, 1..120 chars)
 //      - categoryId: string (required, 0..100 chars)
 //      - price: number (required, 0..100000000)
+//      - hpp: number | null (optional, 0..100000000)
 //      - description: string (required, 0..500 chars)
 //      - imageUrl: string | null (optional, valid image ref, <= 400000 chars)
 //      - available: bool (required)
@@ -144,6 +156,10 @@ rules_version = '2';
 //      - customerName: string | null (optional, 0..100 chars)
 //      - note: string | null (optional, 0..300 chars)
 //      - items: list<CartItem> (required, 1..100 items)
+//      - subtotal: number | null (optional, 0..1000000000)
+//      - discountAmount: number | null (optional, 0..1000000000)
+//      - promoName: string | null (optional, 0..100 chars)
+//      - cashierName: string | null (optional, 0..80 chars)
 //      - total: number (required, 0..1000000000)
 //      - paymentMethod: string (required, 'cash' | 'transfer' | 'qris')
 //      - amountPaid: number (required, 0..1000000000)
@@ -159,6 +175,10 @@ rules_version = '2';
 //       - id: string (required, immutable, 1..100 chars)
 //       - dateKey: string (required, YYYY-MM-DD format, 10 chars)
 //       - createdAt: timestamp | ISO-8601 string (required, immutable)
+//       - subtotal: number | null (optional, 0..1000000000)
+//       - discountAmount: number | null (optional, 0..1000000000)
+//       - promoName: string | null (optional, 0..100 chars)
+//       - cashierName: string | null (optional, 0..80 chars)
 //       - total: number (required, 0..1000000000)
 //       - paymentMethod: string (required, 'cash' | 'transfer' | 'qris')
 //       - amountPaid: number (required, 0..1000000000)
@@ -166,6 +186,24 @@ rules_version = '2';
 //       - itemCount: int (required, 1..1000)
 //       - itemSummary: string | null (optional, 0..500 chars)
 //       - items: list<CartItem> | null (optional, <= 100 items)
+//
+// 11. Collection: auditLogs
+//     Document ID: {auditId}
+//     Access: Public read (for Owner Overview anti-fraud monitoring without
+//             requiring login — strictly NO PII / NO proofImageUrl);
+//             Admin-only create; update and delete permanently denied
+//             (append-only immutable audit trail).
+//     Fields:
+//       - id: string (required, 1..100 chars)
+//       - action: string (required, 1..40 chars)
+//       - targetId: string (required, 1..100 chars)
+//       - createdAt: timestamp | ISO-8601 string (required)
+//       - reason: string (required, 0..300 chars)
+//       - total: number (required, 0..1000000000)
+//       - paymentMethod: string (required, 'cash' | 'transfer' | 'qris' | 'card')
+//       - cashierName: string | null (optional, 0..80 chars)
+//       - itemSummary: string | null (optional, 0..500 chars)
+//       - performedBy: string | null (optional, 0..120 chars)
 //
 // =============================================================================
 
@@ -425,6 +463,20 @@ service cloud.firestore {
         isValidOptionalNullableTimestamp(data, 'updatedAt');
     }
 
+    function isValidPromoConfig(data) {
+      return hasRequiredFields(['enabled', 'name', 'discountType', 'discountValue']) &&
+        hasOnlyAllowedFields([
+          'enabled', 'name', 'discountType', 'discountValue',
+          'updatedAt', 'updatedBy'
+        ]) &&
+        data.enabled is bool &&
+        validStringLength('name', 0, 100) &&
+        data.discountType is string && data.discountType in ['percent', 'nominal'] &&
+        data.discountValue is number && data.discountValue >= 0 && data.discountValue <= 100000000 &&
+        isValidOptionalNullableTimestamp(data, 'updatedAt') &&
+        isValidOptionalNullableString(data, 'updatedBy', 0, 120);
+    }
+
     function isValidCategory(data) {
       return hasRequiredFields(['name', 'order']) &&
         hasOnlyAllowedFields(['id', 'name', 'emoji', 'order', 'createdAt', 'updatedAt']) &&
@@ -447,7 +499,7 @@ service cloud.firestore {
     function isValidMenu(data) {
       return hasRequiredFields(['name', 'categoryId', 'price', 'description', 'available', 'variants', 'createdAt']) &&
         hasOnlyAllowedFields([
-          'id', 'name', 'categoryId', 'price', 'description', 'imageUrl',
+          'id', 'name', 'categoryId', 'price', 'hpp', 'description', 'imageUrl',
           'available', 'isFeatured', 'isBestSeller', 'isNewMenu',
           'variants', 'createdAt', 'updatedAt'
         ]) &&
@@ -455,6 +507,7 @@ service cloud.firestore {
         validStringLength('name', 1, 120) &&
         validStringLength('categoryId', 0, 100) &&
         data.price is number && data.price >= 0 && data.price <= 100000000 &&
+        isValidOptionalNullableNumber(data, 'hpp', 0, 100000000) &&
         validStringLength('description', 0, 500) &&
         isValidOptionalImageRef(data, 'imageUrl') &&
         data.available is bool &&
@@ -676,7 +729,8 @@ service cloud.firestore {
         ]) &&
         hasOnlyAllowedFields([
           'id', 'dateKey', 'createdAt', 'updatedAt', 'customerName', 'note',
-          'items', 'total', 'paymentMethod', 'amountPaid', 'changeAmount',
+          'items', 'subtotal', 'discountAmount', 'promoName', 'cashierName',
+          'total', 'paymentMethod', 'amountPaid', 'changeAmount',
           'proofImageUrl', 'recordedBy'
         ]) &&
         validStringLength('id', 1, 100) &&
@@ -688,6 +742,10 @@ service cloud.firestore {
         isValidOptionalNullableString(data, 'customerName', 0, 100) &&
         isValidOptionalNullableString(data, 'note', 0, 300) &&
         isValidCartItemsList(data.items, 100) &&
+        isValidOptionalNullableNumber(data, 'subtotal', 0, 1000000000) &&
+        isValidOptionalNullableNumber(data, 'discountAmount', 0, 1000000000) &&
+        isValidOptionalNullableString(data, 'promoName', 0, 100) &&
+        isValidOptionalNullableString(data, 'cashierName', 0, 80) &&
         data.total is number && data.total >= 0 && data.total <= 1000000000 &&
         data.paymentMethod is string && data.paymentMethod in ['cash', 'transfer', 'qris'] &&
         data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 1000000000 &&
@@ -704,7 +762,8 @@ service cloud.firestore {
           'amountPaid', 'changeAmount', 'itemCount'
         ]) &&
         hasOnlyAllowedFields([
-          'id', 'dateKey', 'createdAt', 'total', 'paymentMethod',
+          'id', 'dateKey', 'createdAt', 'subtotal', 'discountAmount',
+          'promoName', 'cashierName', 'total', 'paymentMethod',
           'amountPaid', 'changeAmount', 'itemCount', 'itemSummary', 'items'
         ]) &&
         validStringLength('id', 1, 100) &&
@@ -712,6 +771,10 @@ service cloud.firestore {
         data.dateKey.size() == 10 &&
         data.dateKey.matches("^\\d{4}-\\d{2}-\\d{2}$") &&
         isValidTimestamp(data.createdAt) &&
+        isValidOptionalNullableNumber(data, 'subtotal', 0, 1000000000) &&
+        isValidOptionalNullableNumber(data, 'discountAmount', 0, 1000000000) &&
+        isValidOptionalNullableString(data, 'promoName', 0, 100) &&
+        isValidOptionalNullableString(data, 'cashierName', 0, 80) &&
         data.total is number && data.total >= 0 && data.total <= 1000000000 &&
         data.paymentMethod is string && data.paymentMethod in ['cash', 'transfer', 'qris'] &&
         data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 1000000000 &&
@@ -725,6 +788,28 @@ service cloud.firestore {
           (data.items.size() == 0 ||
            (isValidCartItem(data.items[0]) &&
             isValidCartItem(data.items[data.items.size() - 1])))));
+    }
+
+    // Append-only anti-fraud audit trail: strictly excludes PII & proofImageUrl.
+    function isValidAuditLog(data) {
+      return hasRequiredFields([
+          'id', 'action', 'targetId', 'createdAt', 'reason',
+          'total', 'paymentMethod'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'action', 'targetId', 'createdAt', 'reason',
+          'total', 'paymentMethod', 'cashierName', 'itemSummary', 'performedBy'
+        ]) &&
+        validStringLength('id', 1, 100) &&
+        validStringLength('action', 1, 40) &&
+        validStringLength('targetId', 1, 100) &&
+        isValidTimestamp(data.createdAt) &&
+        validStringLength('reason', 0, 300) &&
+        data.total is number && data.total >= 0 && data.total <= 1000000000 &&
+        data.paymentMethod is string && data.paymentMethod in ['cash', 'transfer', 'qris', 'card'] &&
+        isValidOptionalNullableString(data, 'cashierName', 0, 80) &&
+        isValidOptionalNullableString(data, 'itemSummary', 0, 500) &&
+        isValidOptionalNullableString(data, 'performedBy', 0, 120);
     }
 
     // =========================================================================
@@ -787,6 +872,13 @@ service cloud.firestore {
       allow update: if isAdmin() &&
         isValidPublicStore(request.resource.data) &&
         isImmutableIfPresent('createdAt');
+      allow delete: if isAdmin();
+    }
+
+    // 2c. Public Promo / Discount Config: public/promo
+    match /public/promo {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidPromoConfig(request.resource.data);
       allow delete: if isAdmin();
     }
 
@@ -872,6 +964,13 @@ service cloud.firestore {
         isValidDailyOverview(request.resource.data) &&
         areImmutableFieldsUnchanged(['id', 'createdAt']);
       allow delete: if isAdmin();
+    }
+
+    // 11. Append-Only Anti-Fraud Audit Trail (No PII / No Proof Images): auditLogs/{auditId}
+    match /auditLogs/{auditId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidAuditLog(request.resource.data);
+      allow update, delete: if false;
     }
 
     // =========================================================================

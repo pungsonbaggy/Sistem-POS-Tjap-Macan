@@ -6,19 +6,14 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  ShieldAlert,
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
-import type { DailyOverview, MenuItem, PaymentMethod } from '../types';
+import type { AuditLog, Category, DailyOverview, MenuItem, PaymentMethod } from '../types';
 import { formatDateTimeID, formatIDR, formatTimeOnlyID, getTodayDateKey } from '../lib/helpers';
 
 const PAGE_SIZE = 5;
-
-interface OverviewAnalyticsViewProps {
-  loading: boolean;
-  items: DailyOverview[];
-  menus: MenuItem[];
-}
 
 const MONTH_NAMES_ID = [
   'Januari',
@@ -54,19 +49,46 @@ function buildMonthOptions(todayKey: string, existingDateKeys: string[]): string
   return Array.from(set).sort((a, b) => b.localeCompare(a));
 }
 
-export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyticsViewProps) {
+interface OverviewAnalyticsViewProps {
+  loading: boolean;
+  items: DailyOverview[];
+  menus: MenuItem[];
+  categories: Category[];
+  auditLogs: AuditLog[];
+}
+
+export function OverviewAnalyticsView({
+  loading,
+  items,
+  menus,
+  categories,
+  auditLogs,
+}: OverviewAnalyticsViewProps) {
   const todayKey = getTodayDateKey();
   const currentMonthKey = todayKey.slice(0, 7);
   const [filterMode, setFilterMode] = useState<'day' | 'month' | 'all'>('day');
   const [selectedDate, setSelectedDate] = useState(todayKey);
   const [selectedMonth, setSelectedMonth] = useState(currentMonthKey);
   const [methodFilter, setMethodFilter] = useState<'all' | PaymentMethod>('all');
+  const [bestSellerPeriod, setBestSellerPeriod] = useState<'week' | 'month'>('week');
   const [page, setPage] = useState(1);
 
   const monthOptions = useMemo(
     () => buildMonthOptions(todayKey, items.map((i) => i.dateKey)),
     [todayKey, items]
   );
+
+  const menuById = useMemo(() => {
+    const map = new Map<string, MenuItem>();
+    for (const m of menus) map.set(m.id, m);
+    return map;
+  }, [menus]);
+
+  const catNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of categories) map.set(c.id, c.name);
+    return map;
+  }, [categories]);
 
   const filtered = useMemo(() => {
     return items
@@ -93,27 +115,123 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
 
   const metrics = useMemo(() => {
     const totalOmzet = filtered.reduce((s, l) => s + l.total, 0);
-    const totalReceived = filtered.reduce((s, l) => s + l.amountPaid, 0);
     const totalChange = filtered.reduce((s, l) => s + l.changeAmount, 0);
-    const totalTransfer = filtered
-      .filter((l) => l.paymentMethod === 'transfer' || l.paymentMethod === 'qris')
-      .reduce((s, l) => s + l.total, 0);
-    const totalCash = filtered
-      .filter((l) => l.paymentMethod === 'cash')
-      .reduce((s, l) => s + l.total, 0);
+    const transferItems = filtered.filter(
+      (l) => l.paymentMethod === 'transfer' || l.paymentMethod === 'qris'
+    );
+    const cashItems = filtered.filter((l) => l.paymentMethod === 'cash');
+    const totalTransfer = transferItems.reduce((s, l) => s + l.total, 0);
+    const totalCash = cashItems.reduce((s, l) => s + l.total, 0);
     const transferPct = totalOmzet > 0 ? Math.round((totalTransfer / totalOmzet) * 100) : 0;
+
+    // Estimated HPP & Gross Profit for filtered period
+    let totalHpp = 0;
+    for (const entry of filtered) {
+      for (const line of entry.items ?? []) {
+        const m = menuById.get(line.menuId);
+        if (m?.hpp != null) {
+          totalHpp += m.hpp * line.qty;
+        }
+      }
+    }
+    const grossProfit = totalOmzet - totalHpp;
+
     return {
       totalOmzet,
-      totalReceived,
       totalChange,
       totalTransfer,
       totalCash,
+      transferCount: transferItems.length,
+      cashCount: cashItems.length,
+      avgTransfer: transferItems.length > 0 ? Math.round(totalTransfer / transferItems.length) : 0,
+      avgCash: cashItems.length > 0 ? Math.round(totalCash / cashItems.length) : 0,
       transferPct,
+      totalHpp,
+      grossProfit,
       count: filtered.length,
     };
-  }, [filtered]);
+  }, [filtered, menuById]);
 
-  // Dynamic trend chart synced to active filter (selectedMonth, selectedDate, or last 7 days)
+  // All-time Average Sales: per Day, per Month, per Year
+  const periodAverages = useMemo(() => {
+    const dayTotals = new Map<string, number>();
+    const monthTotals = new Map<string, number>();
+    const yearTotals = new Map<string, number>();
+    for (const item of items) {
+      dayTotals.set(item.dateKey, (dayTotals.get(item.dateKey) ?? 0) + item.total);
+      const ym = item.dateKey.slice(0, 7);
+      monthTotals.set(ym, (monthTotals.get(ym) ?? 0) + item.total);
+      const yr = item.dateKey.slice(0, 4);
+      yearTotals.set(yr, (yearTotals.get(yr) ?? 0) + item.total);
+    }
+    const avgPerDay =
+      dayTotals.size > 0
+        ? Math.round(Array.from(dayTotals.values()).reduce((a, b) => a + b, 0) / dayTotals.size)
+        : 0;
+    const avgPerMonth =
+      monthTotals.size > 0
+        ? Math.round(
+            Array.from(monthTotals.values()).reduce((a, b) => a + b, 0) / monthTotals.size
+          )
+        : 0;
+    const avgPerYear =
+      yearTotals.size > 0
+        ? Math.round(Array.from(yearTotals.values()).reduce((a, b) => a + b, 0) / yearTotals.size)
+        : 0;
+    return {
+      avgPerDay,
+      avgPerMonth,
+      avgPerYear,
+      activeDays: dayTotals.size,
+      activeMonths: monthTotals.size,
+      activeYears: yearTotals.size,
+    };
+  }, [items]);
+
+  // Breakdown per Item & per Category for filtered period
+  const itemAndCategoryStats = useMemo(() => {
+    const itemMap = new Map<string, { name: string; qty: number; total: number; trxCount: number }>();
+    const catMap = new Map<string, { name: string; qty: number; total: number; trxCount: number }>();
+
+    for (const entry of filtered) {
+      const seenItems = new Set<string>();
+      const seenCats = new Set<string>();
+      for (const line of entry.items ?? []) {
+        const curItem = itemMap.get(line.menuId) ?? {
+          name: line.name,
+          qty: 0,
+          total: 0,
+          trxCount: 0,
+        };
+        curItem.qty += line.qty;
+        curItem.total += line.unitPrice * line.qty;
+        if (!seenItems.has(line.menuId)) {
+          curItem.trxCount += 1;
+          seenItems.add(line.menuId);
+        }
+        itemMap.set(line.menuId, curItem);
+
+        const m = menuById.get(line.menuId);
+        const catId = m?.categoryId ?? 'lainnya';
+        const catLabel = catNameById.get(catId) ?? 'Lainnya';
+        const curCat = catMap.get(catId) ?? { name: catLabel, qty: 0, total: 0, trxCount: 0 };
+        curCat.qty += line.qty;
+        curCat.total += line.unitPrice * line.qty;
+        if (!seenCats.has(catId)) {
+          curCat.trxCount += 1;
+          seenCats.add(catId);
+        }
+        catMap.set(catId, curCat);
+      }
+    }
+
+    return {
+      perItem: Array.from(itemMap.values()).sort((a, b) => b.total - a.total),
+      perCategory: Array.from(catMap.values()).sort((a, b) => b.total - a.total),
+    };
+  }, [filtered, menuById, catNameById]);
+
+  // Dynamic trend chart synced to active filter
   const dailyTrend = useMemo(() => {
     const methodMatched = items.filter((item) => {
       if (methodFilter === 'all') return true;
@@ -124,7 +242,7 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
     });
 
     if (filterMode === 'month') {
-      const buckets: Array<{ key: string; label: string; minDay: number; maxDay: number; value: number }> = [
+      const buckets = [
         { key: 'b1', label: '1-5', minDay: 1, maxDay: 5, value: 0 },
         { key: 'b2', label: '6-10', minDay: 6, maxDay: 10, value: 0 },
         { key: 'b3', label: '11-15', minDay: 11, maxDay: 15, value: 0 },
@@ -182,34 +300,41 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
     };
   }, [items, filterMode, selectedDate, selectedMonth, todayKey, methodFilter]);
 
-  // Sales per menu for Best Seller report
-  const salesByMenu = useMemo(() => {
-    const map = new Map<string, { name: string; qty: number; revenue: number }>();
-    for (const entry of filtered) {
+  // Weekly (last 7 days) & Current Monthly Best Seller ranking
+  const bestSellerByPeriod = useMemo(() => {
+    const [y, m, day] = todayKey.split('-').map(Number);
+    const weekStart = new Date(Date.UTC(y, m - 1, day - 6)).toISOString().slice(0, 10);
+
+    const scoped = items.filter((item) => {
+      if (bestSellerPeriod === 'week') {
+        return item.dateKey >= weekStart && item.dateKey <= todayKey;
+      }
+      return item.dateKey.startsWith(currentMonthKey);
+    });
+
+    const sales = new Map<string, { qty: number; revenue: number }>();
+    for (const entry of scoped) {
       for (const line of entry.items ?? []) {
-        const cur = map.get(line.menuId) ?? { name: line.name, qty: 0, revenue: 0 };
-        cur.qty += line.qty;
-        cur.revenue += line.unitPrice * line.qty;
-        map.set(line.menuId, cur);
+        const prev = sales.get(line.menuId) ?? { qty: 0, revenue: 0 };
+        prev.qty += line.qty;
+        prev.revenue += line.unitPrice * line.qty;
+        sales.set(line.menuId, prev);
       }
     }
-    return map;
-  }, [filtered]);
 
-  const bestSellerMenus = useMemo(() => {
-    const marked = menus.filter((m) => m.isBestSeller || (salesByMenu.get(m.id)?.qty ?? 0) > 0);
-    return marked
-      .map((m) => ({
-        menu: m,
-        qty: salesByMenu.get(m.id)?.qty ?? 0,
-        revenue: salesByMenu.get(m.id)?.revenue ?? 0,
+    return menus
+      .filter((menu) => menu.isBestSeller || (sales.get(menu.id)?.qty ?? 0) > 0)
+      .map((menu) => ({
+        menu,
+        qty: sales.get(menu.id)?.qty ?? 0,
+        revenue: sales.get(menu.id)?.revenue ?? 0,
       }))
       .sort((a, b) => {
         if (b.qty !== a.qty) return b.qty - a.qty;
         return Number(Boolean(b.menu.isBestSeller)) - Number(Boolean(a.menu.isBestSeller));
       })
       .slice(0, 5);
-  }, [menus, salesByMenu]);
+  }, [items, menus, bestSellerPeriod, todayKey, currentMonthKey]);
 
   const newReleaseMenus = useMemo(() => {
     return [...menus]
@@ -226,8 +351,8 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
     return (
       <div className="space-y-4 pb-10">
         <div className="h-14 rounded-2xl skeleton-shimmer" />
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
-          {[0, 1, 2, 3, 4].map((idx) => (
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((idx) => (
             <div key={idx} className="h-20 rounded-2xl skeleton-shimmer" />
           ))}
         </div>
@@ -363,12 +488,18 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
           <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-emerald-700">
             {formatIDR(metrics.totalCash)}
           </p>
+          <p className="mt-0.5 text-[10px] font-semibold text-[#624D3C]">
+            {metrics.cashCount} trx • Rata2 {formatIDR(metrics.avgCash)}
+          </p>
         </div>
 
         <div className="card-hover rounded-2xl border border-[#D97724]/25 bg-white p-3 sm:p-4">
           <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#B55B10]">Uang Transfer</p>
           <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-[#D97724]">
             {formatIDR(metrics.totalTransfer)}
+          </p>
+          <p className="mt-0.5 text-[10px] font-semibold text-[#624D3C]">
+            {metrics.transferCount} trx • Rata2 {formatIDR(metrics.avgTransfer)}
           </p>
         </div>
 
@@ -397,7 +528,46 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
         </div>
       </div>
 
-      {/* Analytics Row: 7-Day Trend + Payment Split */}
+      {/* Averages (Per Day, Per Month, Per Year) & HPP / Gross Profit Row */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-5">
+        <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-3 sm:p-4">
+          <p className="text-[10px] font-bold uppercase text-[#624D3C]">Rata-rata / Hari</p>
+          <p className="mt-1 font-num text-sm sm:text-lg font-extrabold text-[#1D140E]">
+            {formatIDR(periodAverages.avgPerDay)}
+          </p>
+          <p className="text-[10px] text-[#624D3C]">{periodAverages.activeDays} hari aktif</p>
+        </div>
+        <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-3 sm:p-4">
+          <p className="text-[10px] font-bold uppercase text-[#624D3C]">Rata-rata / Bulan</p>
+          <p className="mt-1 font-num text-sm sm:text-lg font-extrabold text-[#1D140E]">
+            {formatIDR(periodAverages.avgPerMonth)}
+          </p>
+          <p className="text-[10px] text-[#624D3C]">{periodAverages.activeMonths} bulan aktif</p>
+        </div>
+        <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-3 sm:p-4">
+          <p className="text-[10px] font-bold uppercase text-[#624D3C]">Rata-rata / Tahun</p>
+          <p className="mt-1 font-num text-sm sm:text-lg font-extrabold text-[#1D140E]">
+            {formatIDR(periodAverages.avgPerYear)}
+          </p>
+          <p className="text-[10px] text-[#624D3C]">{periodAverages.activeYears} tahun aktif</p>
+        </div>
+        <div className="card-hover rounded-2xl border border-[#D97724]/25 bg-white p-3 sm:p-4">
+          <p className="text-[10px] font-bold uppercase text-[#B55B10]">Estimasi HPP (Modal)</p>
+          <p className="mt-1 font-num text-sm sm:text-lg font-extrabold text-[#B55B10]">
+            {formatIDR(metrics.totalHpp)}
+          </p>
+          <p className="text-[10px] text-[#624D3C]">Atur HPP di tab Menu</p>
+        </div>
+        <div className="card-hover col-span-2 lg:col-span-1 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 sm:p-4">
+          <p className="text-[10px] font-bold uppercase text-emerald-800">Estimasi Laba Kotor</p>
+          <p className="mt-1 font-num text-sm sm:text-lg font-extrabold text-emerald-700">
+            {formatIDR(metrics.grossProfit)}
+          </p>
+          <p className="text-[10px] text-emerald-800/80">Omzet dikurangi HPP</p>
+        </div>
+      </div>
+
+      {/* Analytics Row: Trend Chart + Breakdown per Category & Payment Method */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="card-hover lg:col-span-7 rounded-3xl border border-[#8A5624]/16 bg-white p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between">
@@ -412,7 +582,10 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
 
           <div className="flex h-32 sm:h-44 items-end gap-2 pt-3">
             {dailyTrend.entries.map((bar) => {
-              const pct = bar.value > 0 ? Math.max(10, Math.round((bar.value / dailyTrend.maxVal) * 100)) : 4;
+              const pct =
+                bar.value > 0
+                  ? Math.max(10, Math.round((bar.value / dailyTrend.maxVal) * 100))
+                  : 4;
               return (
                 <div
                   key={bar.dateKey}
@@ -443,7 +616,7 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
 
         <div className="card-hover lg:col-span-5 rounded-3xl border border-[#8A5624]/16 bg-white p-4 sm:p-5 space-y-3.5">
           <h3 className="text-xs sm:text-sm font-extrabold text-[#1D140E]">
-            Proporsi Metode Pembayaran
+            Penjualan per Kategori &amp; Metode
           </h3>
 
           <div className="space-y-1.5">
@@ -459,51 +632,73 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#FAF2E2]/65 p-3 text-xs space-y-1">
-            <div className="flex justify-between">
-              <span className="text-[#624D3C] font-semibold">Total Menu Aktif</span>
-              <span className="font-num font-extrabold text-[#1D140E]">
-                {menus.filter((m) => m.available).length} menu
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#624D3C] font-semibold">Menu Best Seller</span>
-              <span className="font-num font-extrabold text-[#D97724]">
-                {menus.filter((m) => m.isBestSeller).length} menu
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#624D3C] font-semibold">Menu Rilis Baru</span>
-              <span className="font-num font-extrabold text-[#C81D1D]">
-                {menus.filter((m) => m.isNewMenu).length} menu
-              </span>
-            </div>
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#624D3C]">
+              Total &amp; Rata-rata per Kategori
+            </p>
+            {itemAndCategoryStats.perCategory.length === 0 ? (
+              <p className="text-xs text-[#937A65]">Belum ada penjualan pada periode ini.</p>
+            ) : (
+              itemAndCategoryStats.perCategory.map((c) => (
+                <div
+                  key={c.name}
+                  className="flex items-center justify-between rounded-xl bg-[#FAF2E2]/65 px-3 py-2 text-xs"
+                >
+                  <div>
+                    <p className="font-extrabold text-[#1D140E]">{c.name}</p>
+                    <p className="text-[10px] text-[#624D3C]">
+                      {c.qty} cup • Rata2 {formatIDR(c.trxCount > 0 ? Math.round(c.total / c.trxCount) : 0)}/trx
+                    </p>
+                  </div>
+                  <span className="font-num font-extrabold text-[#1D140E]">
+                    {formatIDR(c.total)}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>
 
-      {/* Best Seller & New Release Menu Reports */}
+      {/* Best Seller (Weekly & Monthly) + New Release + Per-Item Breakdown */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="card-hover rounded-3xl border border-[#8A5624]/16 bg-white p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Award className="h-4 w-4 text-[#D97724]" />
               <h3 className="text-xs sm:text-sm font-extrabold text-[#1D140E]">
-                Laporan Menu Best Seller
+                Laporan Menu Best Seller Terkini
               </h3>
             </div>
-            <span className="rounded-full bg-[#D97724]/15 px-2.5 py-0.5 text-[10px] font-extrabold text-[#B55B10]">
-              Top {bestSellerMenus.length}
-            </span>
+            <div className="inline-flex rounded-full bg-[#FAF2E2] p-0.5 border border-[#8A5624]/16">
+              <button
+                type="button"
+                onClick={() => setBestSellerPeriod('week')}
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                  bestSellerPeriod === 'week' ? 'bg-[#D97724] text-white' : 'text-[#624D3C]'
+                }`}
+              >
+                Per Minggu
+              </button>
+              <button
+                type="button"
+                onClick={() => setBestSellerPeriod('month')}
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                  bestSellerPeriod === 'month' ? 'bg-[#1D140E] text-white' : 'text-[#624D3C]'
+                }`}
+              >
+                Per Bulan
+              </button>
+            </div>
           </div>
 
-          {bestSellerMenus.length === 0 ? (
+          {bestSellerByPeriod.length === 0 ? (
             <p className="text-xs text-[#937A65]">
-              Belum ada menu Best Seller atau transaksi pada periode ini.
+              Belum ada data Best Seller untuk periode ini.
             </p>
           ) : (
             <div className="space-y-2">
-              {bestSellerMenus.map(({ menu, qty, revenue }, idx) => (
+              {bestSellerByPeriod.map(({ menu, qty, revenue }, idx) => (
                 <div
                   key={menu.id}
                   className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF2E2]/65 px-3 py-2 text-xs"
@@ -571,6 +766,33 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
         </div>
       </div>
 
+      {/* Per-Item Sales Total & Average */}
+      {itemAndCategoryStats.perItem.length > 0 && (
+        <div className="card-hover rounded-3xl border border-[#8A5624]/16 bg-white p-4 sm:p-5 space-y-3">
+          <h3 className="text-xs sm:text-sm font-extrabold text-[#1D140E]">
+            Penjualan Total &amp; Rata-rata per Item (Periode Terpilih)
+          </h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {itemAndCategoryStats.perItem.map((it) => (
+              <div
+                key={it.name}
+                className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF2E2]/65 px-3 py-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-extrabold text-[#1D140E] truncate">{it.name}</p>
+                  <p className="text-[10px] text-[#624D3C]">
+                    {it.qty} cup • Rata2 {formatIDR(Math.round(it.total / Math.max(1, it.trxCount)))}/trx
+                  </p>
+                </div>
+                <span className="font-num font-extrabold text-[#C81D1D] shrink-0">
+                  {formatIDR(it.total)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Real-time Read-only Daily Log List (Max 5 per page, newest first) */}
       <div className="rounded-3xl border border-[#8A5624]/16 bg-white overflow-hidden shadow-sm">
         <div className="border-b border-[#8A5624]/12 px-4 py-3 flex items-center justify-between">
@@ -610,6 +832,11 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
                         )}
                         {item.paymentMethod === 'cash' ? 'TUNAI' : 'TRANSFER'}
                       </span>
+                      {item.cashierName && (
+                        <span className="rounded-full bg-[#FAF2E2] px-2 py-0.5 text-[10px] font-bold text-[#624D3C]">
+                          Kasir: {item.cashierName}
+                        </span>
+                      )}
                       <span className="text-[11px] font-semibold text-[#624D3C]">
                         {filterMode !== 'day'
                           ? formatDateTimeID(item.createdAt)
@@ -668,6 +895,55 @@ export function OverviewAnalyticsView({ loading, items, menus }: OverviewAnalyti
               </div>
             )}
           </>
+        )}
+      </div>
+
+      {/* Immutable Anti-Fraud Audit Log (Visible to Owner in Real Time) */}
+      <div className="rounded-3xl border border-red-200 bg-white overflow-hidden shadow-sm">
+        <div className="border-b border-red-100 bg-red-50/60 px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 text-[#C81D1D]" />
+            <h3 className="text-xs sm:text-sm font-extrabold text-[#1D140E]">
+              Log Audit Penghapusan Transaksi (Anti-Kecurangan)
+            </h3>
+          </div>
+          <span className="text-[10px] font-extrabold text-[#C81D1D]">Permanen / Tidak Bisa Dihapus</span>
+        </div>
+
+        {auditLogs.length === 0 ? (
+          <div className="p-6 text-center text-xs font-semibold text-[#624D3C]">
+            Belum ada riwayat penghapusan transaksi. Semua transaksi bersih.
+          </div>
+        ) : (
+          <div className="divide-y divide-red-100">
+            {auditLogs.slice(0, 5).map((a) => (
+              <div
+                key={a.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 text-xs"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold text-[#C81D1D]">
+                      DIHAPUS
+                    </span>
+                    <span className="font-extrabold text-[#1D140E]">{a.reason}</span>
+                    {a.cashierName && (
+                      <span className="text-[10px] font-semibold text-[#624D3C]">
+                        • Kasir: {a.cashierName}
+                      </span>
+                    )}
+                  </div>
+                  {a.itemSummary && (
+                    <p className="text-[11px] text-[#624D3C] truncate">{a.itemSummary}</p>
+                  )}
+                  <p className="text-[10px] text-[#937A65]">{formatDateTimeID(a.createdAt)}</p>
+                </div>
+                <span className="font-num text-xs font-extrabold text-[#C81D1D] shrink-0">
+                  {formatIDR(a.total)} ({a.paymentMethod === 'cash' ? 'TUNAI' : 'TRANSFER'})
+                </span>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>

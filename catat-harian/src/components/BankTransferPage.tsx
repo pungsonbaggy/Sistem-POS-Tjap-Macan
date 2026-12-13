@@ -50,9 +50,6 @@ export function BankTransferPage() {
         <div className="grid grid-cols-1 items-center gap-4 sm:gap-6 md:grid-cols-12">
           <div className="md:col-span-5 flex flex-col items-center justify-center">
             <ThreeMacanBadge size={180} />
-            <span className="mt-1 rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#ECA036]">
-              Official Tjap Macan 3D Emblem
-            </span>
           </div>
 
           <div className="md:col-span-7 space-y-3 sm:space-y-4">
@@ -82,9 +79,10 @@ export function BankTransferPage() {
 
             <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm space-y-1">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#ECA036]">
-                Penerima Resmi
+                Atas Nama Penerima
               </p>
-              <p className="font-heritage text-xl font-bold text-[#FAF2E2]">Tjap Macan</p>
+              <p className="font-heritage text-xl font-bold text-[#FAF2E2]">Muammar</p>
+              <p className="text-xs font-semibold text-[#ECA036]">Tjap Macan Official Account</p>
               <p className="text-xs text-[#FAF2E2]/80">
                 Pastikan nominal transfer sesuai total pesanan dan tunjukkan bukti transfer ke
                 kasir.

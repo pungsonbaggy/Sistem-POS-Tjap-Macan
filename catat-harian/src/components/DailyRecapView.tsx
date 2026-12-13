@@ -16,6 +16,12 @@ import { formatDateTimeID, formatIDR, formatTimeOnlyID, getTodayDateKey } from '
 import { exportDailyLogsToExcel } from '../lib/excelExport';
 
 const PAGE_SIZE = 5;
+const OWNER_VOID_PIN = '2026';
+const VOID_REASONS = [
+  'Uji Coba / Maintenance Sistem',
+  'Salah Input Kasir',
+  'Customer Batal Pesan',
+];
 
 const MONTH_NAMES_ID = [
   'Januari',
@@ -55,7 +61,7 @@ interface DailyRecapViewProps {
   logs: DailyLog[];
   menus: MenuItem[];
   onPrintReceipt: (log: DailyLog) => void;
-  onDeleteLog: (logId: string) => Promise<void>;
+  onDeleteLog: (log: DailyLog, reason: string) => Promise<void>;
 }
 
 export function DailyRecapView({
@@ -73,7 +79,10 @@ export function DailyRecapView({
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [zoomProof, setZoomProof] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DailyLog | null>(null);
+  const [deletePin, setDeletePin] = useState('');
+  const [deleteReason, setDeleteReason] = useState(VOID_REASONS[0]);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
 
@@ -356,6 +365,11 @@ export function DailyRecapView({
                       <span className="text-xs font-extrabold text-[#1D140E]">
                         {log.customerName || 'Pelanggan'}
                       </span>
+                      {log.cashierName && (
+                        <span className="rounded-full bg-[#FAF2E2] px-2 py-0.5 text-[10px] font-bold text-[#624D3C]">
+                          Kasir: {log.cashierName}
+                        </span>
+                      )}
                       <span className="text-[11px] text-[#937A65]">
                         {filterMode !== 'day'
                           ? formatDateTimeID(log.createdAt)
@@ -398,38 +412,19 @@ export function DailyRecapView({
                     <span>Struk</span>
                   </button>
 
-                  {confirmDeleteId === log.id ? (
-                    <button
-                      type="button"
-                      disabled={deletingId === log.id}
-                      onClick={async () => {
-                        setDeletingId(log.id);
-                        setExportError(null);
-                        try {
-                          await onDeleteLog(log.id);
-                          setConfirmDeleteId(null);
-                        } catch (err) {
-                          setExportError(
-                            err instanceof Error ? err.message : 'Gagal menghapus catatan.'
-                          );
-                        } finally {
-                          setDeletingId(null);
-                        }
-                      }}
-                      className="rounded-full bg-[#C81D1D] px-3 py-1 text-xs font-extrabold text-white disabled:opacity-50"
-                    >
-                      {deletingId === log.id ? 'Menghapus...' : 'Hapus?'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(log.id)}
-                      aria-label="Hapus catatan"
-                      className="rounded-full p-2 text-[#937A65] hover:bg-red-50 hover:text-[#C81D1D]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteTarget(log);
+                      setDeletePin('');
+                      setDeleteReason(VOID_REASONS[0]);
+                      setDeleteError(null);
+                    }}
+                    aria-label="Hapus catatan"
+                    className="rounded-full p-2 text-[#937A65] hover:bg-red-50 hover:text-[#C81D1D]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
             ))}
@@ -465,6 +460,114 @@ export function DailyRecapView({
         </>
         )}
       </div>
+
+      {/* Anti-Fraud Owner PIN + Reason Delete Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={() => setDeleteTarget(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-[#1D140E]">
+                Otorisasi Hapus Transaksi (Anti-Kecurangan)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                aria-label="Tutup modal hapus"
+                className="rounded-full p-1 text-[#624D3C]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-[#FAF2E2]/70 p-3 text-xs space-y-1">
+              <p className="font-extrabold text-[#1D140E]">
+                {deleteTarget.customerName || 'Pelanggan'} • {formatIDR(deleteTarget.total)}
+              </p>
+              <p className="text-[11px] text-[#624D3C]">
+                Penghapusan akan tercatat permanen di Log Audit Overview dan tidak bisa dihapus.
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <div>
+                <label className="block text-xs font-bold text-[#1D140E] mb-1">
+                  Alasan Penghapusan
+                </label>
+                <select
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  className="w-full rounded-xl border border-[#8A5624]/22 bg-[#FAF2E2]/40 px-3 py-2 text-xs font-bold"
+                >
+                  {VOID_REASONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#1D140E] mb-1">
+                  PIN Owner (Khusus Owner / Maintenance)
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  value={deletePin}
+                  onChange={(e) => setDeletePin(e.target.value)}
+                  placeholder="Masukkan PIN Owner"
+                  className="w-full rounded-xl border border-[#8A5624]/22 bg-[#FAF2E2]/40 px-3 py-2 font-num text-sm font-bold"
+                />
+              </div>
+
+              {deleteError && (
+                <p className="text-xs font-bold text-[#C81D1D]">{deleteError}</p>
+              )}
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="flex-1 rounded-full border border-[#8A5624]/22 bg-white py-2.5 text-xs font-extrabold text-[#1D140E]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deletingId === deleteTarget.id}
+                onClick={async () => {
+                  if (deletePin.trim() !== OWNER_VOID_PIN) {
+                    setDeleteError('PIN Owner salah. Penghapusan ditolak.');
+                    return;
+                  }
+                  setDeletingId(deleteTarget.id);
+                  setDeleteError(null);
+                  try {
+                    await onDeleteLog(deleteTarget, deleteReason);
+                    setDeleteTarget(null);
+                  } catch (err) {
+                    setDeleteError(
+                      err instanceof Error ? err.message : 'Gagal menghapus catatan.'
+                    );
+                  } finally {
+                    setDeletingId(null);
+                  }
+                }}
+                className="flex-1 rounded-full bg-[#C81D1D] py-2.5 text-xs font-extrabold text-white disabled:opacity-50"
+              >
+                {deletingId === deleteTarget.id ? 'Menghapus...' : 'Hapus & Catat Audit'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Proof Photo Lightbox */}
       {zoomProof && (

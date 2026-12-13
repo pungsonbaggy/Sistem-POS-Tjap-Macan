@@ -21,7 +21,7 @@ import {
   query,
   orderBy,
 } from 'firebase/firestore';
-import type { Category, DailyLog, DailyOverview, MenuItem } from '../types';
+import type { AuditLog, Category, DailyLog, DailyOverview, MenuItem, PromoConfig } from '../types';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string,
@@ -142,6 +142,40 @@ export function subscribePublicOverview(
   );
 }
 
+export function subscribePromo(
+  onPromo: (promo: PromoConfig) => void,
+  onError?: (err: Error) => void
+): () => void {
+  return onSnapshot(
+    doc(db, 'public', 'promo'),
+    (snap) => {
+      if (snap.exists()) {
+        onPromo(snap.data() as PromoConfig);
+      } else {
+        onPromo({ enabled: false, name: 'Promo Tjap Macan', discountType: 'percent', discountValue: 0 });
+      }
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export async function savePromo(promo: PromoConfig): Promise<void> {
+  await setDoc(doc(db, 'public', 'promo'), stripUndefined({ ...promo }));
+}
+
+export function subscribeAuditLogs(
+  onAudit: (items: AuditLog[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  return onSnapshot(
+    query(collection(db, 'auditLogs'), orderBy('createdAt', 'desc')),
+    (snap) => {
+      onAudit(snap.docs.map((d) => d.data() as AuditLog));
+    },
+    (err) => onError?.(err)
+  );
+}
+
 function buildOverviewDoc(entry: DailyLog): Record<string, unknown> {
   const itemCount = entry.items.reduce((s, i) => s + i.qty, 0);
   const itemSummary = entry.items
@@ -153,6 +187,10 @@ function buildOverviewDoc(entry: DailyLog): Record<string, unknown> {
     id: entry.id,
     dateKey: entry.dateKey,
     createdAt: entry.createdAt,
+    subtotal: entry.subtotal,
+    discountAmount: entry.discountAmount,
+    promoName: entry.promoName,
+    cashierName: entry.cashierName,
     total: entry.total,
     paymentMethod: entry.paymentMethod,
     amountPaid: entry.amountPaid,
@@ -191,6 +229,37 @@ export async function reconcileOverviewWithLogs(
       setDoc(doc(db, 'dailyOverview', entry.id), buildOverviewDoc(entry))
     ),
     ...orphanedInOverview.map((orphan) => deleteDoc(doc(db, 'dailyOverview', orphan.id))),
+  ]);
+}
+
+export async function removeDailyLogWithAudit(
+  log: DailyLog,
+  reason: string,
+  performedBy: string
+): Promise<void> {
+  const auditId = `audit-${Date.now()}`;
+  const itemSummary = log.items
+    .map((i) => `${i.qty}x ${i.name}${i.variantName ? ` (${i.variantName})` : ''}`)
+    .join(', ')
+    .slice(0, 300);
+
+  const auditPayload = stripUndefined({
+    id: auditId,
+    action: 'delete_transaction',
+    targetId: log.id,
+    createdAt: new Date().toISOString(),
+    reason: reason.trim() || 'Penghapusan transaksi',
+    total: log.total,
+    paymentMethod: log.paymentMethod,
+    cashierName: log.cashierName || log.recordedBy || 'Kasir',
+    itemSummary,
+    performedBy,
+  });
+
+  await setDoc(doc(db, 'auditLogs', auditId), auditPayload);
+  await Promise.all([
+    deleteDoc(doc(db, 'dailyLogs', log.id)),
+    deleteDoc(doc(db, 'dailyOverview', log.id)),
   ]);
 }
 

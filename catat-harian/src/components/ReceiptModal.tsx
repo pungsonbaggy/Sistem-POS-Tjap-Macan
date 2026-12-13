@@ -136,8 +136,8 @@ export function ReceiptModal({ log, onClose, justSaved = false }: ReceiptModalPr
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-neutral-500">Kasir</span>
-                  <span className="font-semibold text-right truncate max-w-[160px]">
-                    {log.recordedBy || 'Admin'}
+                  <span className="font-bold text-right truncate max-w-[160px]">
+                    {log.cashierName || log.recordedBy || 'Fasya'}
                   </span>
                 </div>
               </div>
@@ -171,7 +171,21 @@ export function ReceiptModal({ log, onClose, justSaved = false }: ReceiptModalPr
 
               {/* Summary & Change */}
               <div className="my-3 space-y-1.5 text-xs">
-                <div className="flex justify-between text-sm font-extrabold">
+                {log.discountAmount && log.discountAmount > 0 && (
+                  <>
+                    <div className="flex justify-between text-neutral-600">
+                      <span>Subtotal</span>
+                      <span className="font-num font-semibold">
+                        {formatIDR(log.subtotal ?? log.total + log.discountAmount)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-emerald-700 font-semibold">
+                      <span>Diskon ({log.promoName || 'Promo'})</span>
+                      <span className="font-num">-{formatIDR(log.discountAmount)}</span>
+                    </div>
+                  </>
+                )}
+                <div className="flex justify-between text-sm font-extrabold border-t border-neutral-200 pt-1.5">
                   <span>TOTAL</span>
                   <span className="font-num">{formatIDR(log.total)}</span>
                 </div>

@@ -1,12 +1,23 @@
 import React, { useState } from 'react';
-import { Edit3, FolderPlus, Plus, RefreshCw, Snowflake, Trash2, X } from 'lucide-react';
-import type { Category, MenuItem, MenuVariant } from '../types';
+import {
+  Edit3,
+  FolderPlus,
+  Plus,
+  RefreshCw,
+  Snowflake,
+  Tag,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type { Category, MenuItem, MenuVariant, PromoConfig } from '../types';
 import { formatIDR } from '../lib/helpers';
 import { OFFICIAL_CATEGORIES, buildOfficialMenuItems } from '../lib/officialMenu';
 
 interface SimpleMenuManagerProps {
   categories: Category[];
   menus: MenuItem[];
+  promo: PromoConfig;
+  onSavePromo: (promo: PromoConfig) => Promise<void>;
   onSaveMenu: (menu: MenuItem) => Promise<void>;
   onDeleteMenu: (id: string) => Promise<void>;
   onSaveCategory: (cat: Category) => Promise<void>;
@@ -16,6 +27,8 @@ interface SimpleMenuManagerProps {
 export function SimpleMenuManager({
   categories,
   menus,
+  promo,
+  onSavePromo,
   onSaveMenu,
   onDeleteMenu,
   onSaveCategory,
@@ -26,6 +39,7 @@ export function SimpleMenuManager({
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
   const [price, setPrice] = useState('');
+  const [hpp, setHpp] = useState('');
   const [description, setDescription] = useState('');
   const [variants, setVariants] = useState<MenuVariant[]>([]);
   const [isBestSeller, setIsBestSeller] = useState(false);
@@ -36,6 +50,32 @@ export function SimpleMenuManager({
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteMenuId, setConfirmDeleteMenuId] = useState<string | null>(null);
   const [syncingOfficial, setSyncingOfficial] = useState(false);
+
+  // Promo Editor State (syncs with Firestore public/promo)
+  const [promoEnabled, setPromoEnabled] = useState(promo.enabled);
+  const [promoName, setPromoName] = useState(promo.name || 'Promo Event Tjap Macan');
+  const [promoType, setPromoType] = useState<'percent' | 'nominal'>(promo.discountType || 'percent');
+  const [promoValue, setPromoValue] = useState(String(promo.discountValue || 0));
+  const [savingPromo, setSavingPromo] = useState(false);
+
+  const handleSavePromo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPromo(true);
+    setError(null);
+    try {
+      await onSavePromo({
+        enabled: promoEnabled,
+        name: promoName.trim() || 'Promo Tjap Macan',
+        discountType: promoType,
+        discountValue: Math.max(0, Number(promoValue) || 0),
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan promo.');
+    } finally {
+      setSavingPromo(false);
+    }
+  };
 
   const handleSyncOfficial = async () => {
     if (syncingOfficial) return;
@@ -68,6 +108,7 @@ export function SimpleMenuManager({
     setName('');
     setCategoryId(categories[0]?.id ?? '');
     setPrice('');
+    setHpp('');
     setDescription('');
     setVariants([{ id: 'var-ice', name: 'Ice', priceDelta: 0 }]);
     setIsBestSeller(false);
@@ -80,6 +121,7 @@ export function SimpleMenuManager({
     setName(m.name);
     setCategoryId(m.categoryId);
     setPrice(String(m.price));
+    setHpp(m.hpp != null ? String(m.hpp) : '');
     setDescription(m.description);
     setVariants(m.variants ? m.variants.map((v) => ({ ...v })) : []);
     setIsBestSeller(Boolean(m.isBestSeller));
@@ -131,6 +173,7 @@ export function SimpleMenuManager({
         name: name.trim(),
         categoryId: categoryId || categories[0]?.id || 'cat-kopi',
         price: Math.max(0, Number(price) || 0),
+        hpp: hpp === '' ? undefined : Math.max(0, Number(hpp) || 0),
         description: description.trim(),
         imageUrl: editing?.imageUrl,
         available: editing?.available ?? true,
@@ -207,6 +250,72 @@ export function SimpleMenuManager({
         </div>
       </div>
 
+      {/* Promo / Discount Event Setting Panel */}
+      <form
+        onSubmit={handleSavePromo}
+        className="card-hover rounded-3xl border border-[#D97724]/25 bg-white p-4 sm:p-5 shadow-sm space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Tag className="h-4 w-4 text-[#C81D1D]" />
+            <div>
+              <h3 className="text-sm font-extrabold text-[#1D140E]">
+                Pengaturan Promo / Diskon Event
+              </h3>
+              <p className="text-[11px] text-[#624D3C]">
+                Aktifkan saat ada promo atau event — harga otomatis menyesuaikan di kasir &amp; struk.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPromoEnabled((v) => !v)}
+            className={`rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+              promoEnabled
+                ? 'bg-emerald-600 text-white'
+                : 'border border-[#8A5624]/22 bg-[#FAF2E2] text-[#624D3C]'
+            }`}
+          >
+            {promoEnabled ? 'Promo: ON' : 'Promo: OFF'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+          <input
+            type="text"
+            value={promoName}
+            onChange={(e) => setPromoName(e.target.value)}
+            placeholder="Nama promo / event"
+            className="rounded-xl border border-[#8A5624]/20 bg-[#FAF2E2]/45 px-3 py-2 text-xs font-bold"
+          />
+          <select
+            value={promoType}
+            onChange={(e) => setPromoType(e.target.value as 'percent' | 'nominal')}
+            aria-label="Tipe diskon promo"
+            className="rounded-xl border border-[#8A5624]/20 bg-[#FAF2E2]/45 px-3 py-2 text-xs font-bold"
+          >
+            <option value="percent">Persentase (%)</option>
+            <option value="nominal">Potongan Nominal (Rp)</option>
+          </select>
+          <input
+            type="number"
+            min={0}
+            value={promoValue}
+            onChange={(e) => setPromoValue(e.target.value)}
+            placeholder={promoType === 'percent' ? 'Contoh: 10' : 'Contoh: 3000'}
+            className="rounded-xl border border-[#8A5624]/20 bg-[#FAF2E2]/45 px-3 py-2 font-num text-xs font-extrabold"
+          />
+          <button
+            type="submit"
+            disabled={savingPromo}
+            className="rounded-full bg-[#1D140E] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#3a281d] disabled:opacity-55"
+          >
+            {savingPromo ? 'Menyimpan...' : 'Simpan Promo'}
+          </button>
+        </div>
+      </form>
+
       {/* Category Chips */}
       <div className="flex flex-wrap gap-2">
         {categories.map((c) => (
@@ -250,6 +359,10 @@ export function SimpleMenuManager({
                 )}
               </div>
               <p className="font-num text-xs font-bold text-[#C81D1D]">{formatIDR(m.price)}</p>
+              <p className="mt-0.5 font-num text-[11px] font-semibold text-emerald-700">
+                HPP: {m.hpp != null ? formatIDR(m.hpp) : 'Belum diatur'}
+                {m.hpp != null ? ` • Laba: ${formatIDR(m.price - m.hpp)}` : ''}
+              </p>
               {m.variants && m.variants.length > 0 && (
                 <p className="mt-0.5 text-[11px] font-semibold text-[#624D3C] truncate">
                   Varian: {m.variants.map((v) => v.name).join(', ')}
@@ -342,7 +455,7 @@ export function SimpleMenuManager({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">Harga (Rp) *</label>
+                  <label className="block text-xs font-bold mb-1">Harga Jual (Rp) *</label>
                   <input
                     type="number"
                     required
@@ -352,6 +465,19 @@ export function SimpleMenuManager({
                     className="w-full rounded-xl border border-[#8A5624]/22 bg-[#FAF2E2]/40 px-3.5 py-2 font-num text-sm font-bold"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">
+                  HPP / Modal per Cup (Rp)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={hpp}
+                  onChange={(e) => setHpp(e.target.value)}
+                  placeholder="Contoh: 7000"
+                  className="w-full rounded-xl border border-[#8A5624]/22 bg-[#FAF2E2]/40 px-3.5 py-2 font-num text-sm font-bold"
+                />
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1">Deskripsi Singkat</label>

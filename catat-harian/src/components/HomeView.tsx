@@ -77,9 +77,6 @@ export function HomeView({
 
           <div className="md:col-span-4 flex flex-col items-center justify-center">
             <ThreeMacanBadge size={170} />
-            <p className="mt-1 text-[10px] sm:text-[11px] font-semibold text-[#ECA036]/85">
-              Emblem 3D Interaktif Tjap Macan
-            </p>
           </div>
         </div>
       </section>

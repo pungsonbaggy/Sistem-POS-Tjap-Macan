@@ -10,16 +10,39 @@ import {
   Minus,
   Plus,
   Search,
+  Tag,
   Trash2,
+  UserCheck,
   X,
 } from 'lucide-react';
-import type { Category, DailyLog, LogCartItem, MenuItem, PaymentMethod } from '../types';
+import type {
+  Category,
+  DailyLog,
+  LogCartItem,
+  MenuItem,
+  PaymentMethod,
+  PromoConfig,
+} from '../types';
 import { compressImageFile, formatIDR, getTodayDateKey } from '../lib/helpers';
+
+const CASHIERS = ['Fasya', 'Arya'] as const;
+const CASHIER_STORAGE_KEY = 'tjap_macan_active_cashier';
+
+function getInitialCashier(): string {
+  try {
+    const saved = localStorage.getItem(CASHIER_STORAGE_KEY);
+    if (saved && (CASHIERS as readonly string[]).includes(saved)) return saved;
+  } catch {
+    // ignore
+  }
+  return 'Fasya';
+}
 
 interface LogbookRecorderProps {
   loadingMenus?: boolean;
   categories: Category[];
   menus: MenuItem[];
+  promo: PromoConfig;
   recordedBy: string;
   onSaveLog: (entry: DailyLog) => Promise<void>;
   onGoToMenu: () => void;
@@ -29,6 +52,7 @@ export function LogbookRecorder({
   loadingMenus = false,
   categories,
   menus,
+  promo,
   recordedBy,
   onSaveLog,
   onGoToMenu,
@@ -36,6 +60,7 @@ export function LogbookRecorder({
   const [selectedCat, setSelectedCat] = useState('all');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<LogCartItem[]>([]);
+  const [cashierName, setCashierName] = useState<string>(getInitialCashier);
   const [customerName, setCustomerName] = useState('');
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('transfer');
@@ -45,9 +70,11 @@ export function LogbookRecorder({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Variant Modal
+  // Variant + Ice Level + Sugar Level Modal
   const [variantTarget, setVariantTarget] = useState<MenuItem | null>(null);
   const [pickedVariantId, setPickedVariantId] = useState('');
+  const [iceLevel, setIceLevel] = useState<'Normal Ice' | 'Less Ice'>('Normal Ice');
+  const [sugarLevel, setSugarLevel] = useState<'Normal Sugar' | 'Less Sugar'>('Normal Sugar');
   const [itemNote, setItemNote] = useState('');
 
   const filteredMenus = useMemo(() => {
@@ -59,10 +86,41 @@ export function LogbookRecorder({
     });
   }, [menus, selectedCat, search]);
 
-  const total = useMemo(
+  const subtotal = useMemo(
     () => cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0),
     [cart]
   );
+
+  const promoActive = promo.enabled && promo.discountValue > 0;
+
+  const discountAmount = useMemo(() => {
+    if (!promoActive || subtotal <= 0) return 0;
+    if (promo.discountType === 'percent') {
+      const pct = Math.min(100, Math.max(0, promo.discountValue));
+      return Math.round((subtotal * pct) / 100);
+    }
+    return Math.min(subtotal, Math.max(0, Math.round(promo.discountValue)));
+  }, [promoActive, promo.discountType, promo.discountValue, subtotal]);
+
+  const total = Math.max(0, subtotal - discountAmount);
+
+  const getPromoDisplayPrice = (basePrice: number): number => {
+    if (!promoActive) return basePrice;
+    if (promo.discountType === 'percent') {
+      const pct = Math.min(100, Math.max(0, promo.discountValue));
+      return Math.max(0, Math.round(basePrice - (basePrice * pct) / 100));
+    }
+    return Math.max(0, basePrice - promo.discountValue);
+  };
+
+  const handleSelectCashier = (name: string) => {
+    setCashierName(name);
+    try {
+      localStorage.setItem(CASHIER_STORAGE_KEY, name);
+    } catch {
+      // ignore
+    }
+  };
 
   const numericCash = Number(cashInput.replace(/\D/g, '')) || 0;
   const effectivePaid = paymentMethod === 'cash' ? (cashInput === '' ? total : numericCash) : total;
@@ -95,19 +153,22 @@ export function LogbookRecorder({
 
   const handleMenuTap = (menu: MenuItem) => {
     if (!menu.available) return;
-    if (menu.variants && menu.variants.length > 0) {
-      setVariantTarget(menu);
-      setPickedVariantId(menu.variants[0].id);
-      setItemNote('');
-    } else {
-      addItem(menu);
-    }
+    setVariantTarget(menu);
+    setPickedVariantId(menu.variants && menu.variants.length > 0 ? menu.variants[0].id : '');
+    setIceLevel('Normal Ice');
+    setSugarLevel('Normal Sugar');
+    setItemNote('');
   };
 
   const confirmVariant = () => {
     if (!variantTarget) return;
-    const v = variantTarget.variants.find((x) => x.id === pickedVariantId);
-    addItem(variantTarget, v?.name, v?.priceDelta ?? 0, itemNote);
+    const v = variantTarget.variants?.find((x) => x.id === pickedVariantId);
+    const parts: string[] = [];
+    if (v?.name) parts.push(v.name);
+    parts.push(iceLevel);
+    parts.push(sugarLevel);
+    const combinedVariant = parts.join(', ').slice(0, 78);
+    addItem(variantTarget, combinedVariant, v?.priceDelta ?? 0, itemNote);
     setVariantTarget(null);
     setItemNote('');
   };
@@ -149,8 +210,12 @@ export function LogbookRecorder({
         dateKey: getTodayDateKey(),
         createdAt: now.toISOString(),
         customerName: customerName.trim() || 'Pelanggan',
+        cashierName,
         note: note.trim() || undefined,
         items: cart,
+        subtotal,
+        discountAmount: discountAmount > 0 ? discountAmount : undefined,
+        promoName: discountAmount > 0 ? promo.name || 'Promo' : undefined,
         total,
         paymentMethod,
         amountPaid: effectivePaid,
@@ -195,6 +260,23 @@ export function LogbookRecorder({
             <span>Tambah Menu</span>
           </button>
         </div>
+
+        {/* Active Promo Banner */}
+        {promoActive && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#C81D1D]/25 bg-[#C81D1D]/10 px-4 py-2.5 text-xs font-extrabold text-[#C81D1D]">
+            <span className="inline-flex items-center gap-1.5">
+              <Tag className="h-3.5 w-3.5" />
+              <span>
+                Promo Aktif: {promo.name || 'Diskon Promo'} (
+                {promo.discountType === 'percent'
+                  ? `${promo.discountValue}%`
+                  : formatIDR(promo.discountValue)}
+                )
+              </span>
+            </span>
+            <span className="text-[11px] font-bold">Otomatis terpotong di total</span>
+          </div>
+        )}
 
         {/* Category Pills */}
         <div className="flex flex-wrap gap-2">
@@ -276,9 +358,22 @@ export function LogbookRecorder({
                   )}
                 </div>
                 <div className="mt-3 flex items-center justify-between">
-                  <span className="font-num text-sm font-extrabold text-[#C81D1D]">
-                    {formatIDR(menu.price)}
-                  </span>
+                  <div>
+                    {promoActive && promo.discountType === 'percent' ? (
+                      <div className="flex flex-col">
+                        <span className="font-num text-[10px] font-semibold text-[#937A65] line-through">
+                          {formatIDR(menu.price)}
+                        </span>
+                        <span className="font-num text-sm font-extrabold text-[#C81D1D]">
+                          {formatIDR(getPromoDisplayPrice(menu.price))}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="font-num text-sm font-extrabold text-[#C81D1D]">
+                        {formatIDR(menu.price)}
+                      </span>
+                    )}
+                  </div>
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FAF2E2] text-[#1D140E]">
                     <Plus className="h-3.5 w-3.5" />
                   </span>
@@ -362,14 +457,52 @@ export function LogbookRecorder({
               </div>
             )}
 
+            {/* Kasir Selector (Fasya / Arya) */}
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#8A5624]/16 bg-[#FAF2E2]/55 px-3 py-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#624D3C]">
+                <UserCheck className="h-3.5 w-3.5 text-[#D97724]" />
+                <span>Kasir Bertugas</span>
+              </span>
+              <div className="inline-flex gap-1.5">
+                {CASHIERS.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => handleSelectCashier(name)}
+                    className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${
+                      cashierName === name
+                        ? 'bg-[#1D140E] text-white'
+                        : 'border border-[#8A5624]/20 bg-white text-[#624D3C]'
+                    }`}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Total Display */}
-            <div className="flex items-center justify-between rounded-2xl bg-[#FAF2E2] px-4 py-3">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#624D3C]">
-                Total Tagihan
-              </span>
-              <span className="font-num text-2xl font-extrabold text-[#C81D1D]">
-                {formatIDR(total)}
-              </span>
+            <div className="rounded-2xl bg-[#FAF2E2] px-4 py-3 space-y-1">
+              {discountAmount > 0 && (
+                <>
+                  <div className="flex items-center justify-between text-xs text-[#624D3C]">
+                    <span className="font-semibold">Subtotal</span>
+                    <span className="font-num font-bold line-through">{formatIDR(subtotal)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-emerald-700">
+                    <span className="font-bold">Diskon ({promo.name || 'Promo'})</span>
+                    <span className="font-num font-extrabold">-{formatIDR(discountAmount)}</span>
+                  </div>
+                </>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#624D3C]">
+                  Total Tagihan
+                </span>
+                <span className="font-num text-2xl font-extrabold text-[#C81D1D]">
+                  {formatIDR(total)}
+                </span>
+              </div>
             </div>
 
             {/* Customer Name & Note */}
@@ -575,34 +708,89 @@ export function LogbookRecorder({
               </button>
             </div>
 
-            <div className="space-y-2">
-              {variantTarget.variants.map((v) => {
-                const active = pickedVariantId === v.id;
-                return (
+            {variantTarget.variants && variantTarget.variants.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#624D3C]">
+                  Varian
+                </p>
+                <div className="space-y-2">
+                  {variantTarget.variants.map((v) => {
+                    const active = pickedVariantId === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setPickedVariantId(v.id)}
+                        className={`flex w-full items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs font-extrabold ${
+                          active
+                            ? 'border-[#D97724] bg-[#D97724]/10 text-[#B55B10]'
+                            : 'border-[#8A5624]/18 bg-[#FAF2E2]/50 text-[#1D140E]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span
+                            className={`flex h-4 w-4 items-center justify-center rounded-full border ${
+                              active ? 'border-[#D97724] bg-[#D97724] text-white' : 'border-[#937A65]'
+                            }`}
+                          >
+                            {active && <Check className="h-2.5 w-2.5" />}
+                          </span>
+                          {v.name}
+                        </span>
+                        <span className="font-num">
+                          {formatIDR(variantTarget.price + v.priceDelta)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Ice Level: Normal Ice vs Less Ice */}
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#624D3C]">
+                Takaran Es
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {(['Normal Ice', 'Less Ice'] as const).map((opt) => (
                   <button
-                    key={v.id}
+                    key={opt}
                     type="button"
-                    onClick={() => setPickedVariantId(v.id)}
-                    className={`flex w-full items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs font-extrabold ${
-                      active
-                        ? 'border-[#D97724] bg-[#D97724]/10 text-[#B55B10]'
+                    onClick={() => setIceLevel(opt)}
+                    className={`rounded-xl border py-2 text-xs font-extrabold transition ${
+                      iceLevel === opt
+                        ? 'border-[#1D140E] bg-[#1D140E] text-white'
                         : 'border-[#8A5624]/18 bg-[#FAF2E2]/50 text-[#1D140E]'
                     }`}
                   >
-                    <span className="flex items-center gap-2">
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded-full border ${
-                          active ? 'border-[#D97724] bg-[#D97724] text-white' : 'border-[#937A65]'
-                        }`}
-                      >
-                        {active && <Check className="h-2.5 w-2.5" />}
-                      </span>
-                      {v.name}
-                    </span>
-                    <span className="font-num">{formatIDR(variantTarget.price + v.priceDelta)}</span>
+                    {opt}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+            </div>
+
+            {/* Sugar / Syrup Level: Normal Sugar vs Less Sugar */}
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#624D3C]">
+                Takaran Gula / Sirup
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {(['Normal Sugar', 'Less Sugar'] as const).map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setSugarLevel(opt)}
+                    className={`rounded-xl border py-2 text-xs font-extrabold transition ${
+                      sugarLevel === opt
+                        ? 'border-[#D97724] bg-[#D97724] text-white'
+                        : 'border-[#8A5624]/18 bg-[#FAF2E2]/50 text-[#1D140E]'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <input

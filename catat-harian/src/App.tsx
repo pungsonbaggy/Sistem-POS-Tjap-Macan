@@ -10,19 +10,22 @@ import {
   LogIn,
   LogOut,
 } from 'lucide-react';
-import type { Category, DailyLog, DailyOverview, MenuItem } from './types';
+import type { AuditLog, Category, DailyLog, DailyOverview, MenuItem, PromoConfig } from './types';
 import {
   isAuthorizedAdmin,
   logoutAdmin,
   removeCategory,
-  removeDailyLog,
+  removeDailyLogWithAudit,
   removeMenu,
   saveCategory,
   saveDailyLog,
   saveMenu,
+  savePromo,
+  subscribeAuditLogs,
   subscribeAuth,
   subscribeCatalog,
   subscribeDailyLogs,
+  subscribePromo,
   subscribePublicOverview,
   reconcileOverviewWithLogs,
 } from './lib/firebase';
@@ -50,6 +53,13 @@ export function App() {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [overviewItems, setOverviewItems] = useState<DailyOverview[]>([]);
   const [overviewLoading, setOverviewLoading] = useState(true);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [promo, setPromo] = useState<PromoConfig>({
+    enabled: false,
+    name: 'Promo Tjap Macan',
+    discountType: 'percent',
+    discountValue: 0,
+  });
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [logsServerSynced, setLogsServerSynced] = useState(false);
   const [logsError, setLogsError] = useState<string | null>(null);
@@ -93,9 +103,13 @@ export function App() {
       },
       () => setOverviewLoading(false)
     );
+    const unsubPromo = subscribePromo(setPromo);
+    const unsubAudit = subscribeAuditLogs(setAuditLogs);
     return () => {
       unsubCat();
       unsubOverview();
+      unsubPromo();
+      unsubAudit();
     };
   }, []);
 
@@ -232,6 +246,8 @@ export function App() {
             loading={overviewLoading}
             items={overviewItems}
             menus={menus}
+            categories={categories}
+            auditLogs={auditLogs}
           />
         )}
 
@@ -252,6 +268,7 @@ export function App() {
             loadingMenus={catalogLoading}
             categories={categories}
             menus={menus}
+            promo={promo}
             recordedBy={adminEmail ?? 'Admin'}
             onSaveLog={async (entry) => {
               await saveDailyLog(entry);
@@ -277,9 +294,9 @@ export function App() {
                 setReceiptLog(log);
                 setReceiptJustSaved(false);
               }}
-              onDeleteLog={async (id) => {
-                await removeDailyLog(id);
-                showToast('Catatan dihapus');
+              onDeleteLog={async (log, reason) => {
+                await removeDailyLogWithAudit(log, reason, adminEmail ?? 'Admin');
+                showToast('Catatan dihapus & tercatat di Log Audit');
               }}
             />
           </div>
@@ -289,6 +306,11 @@ export function App() {
           <SimpleMenuManager
             categories={categories}
             menus={menus}
+            promo={promo}
+            onSavePromo={async (p) => {
+              await savePromo({ ...p, updatedBy: adminEmail ?? 'Admin' });
+              showToast(p.enabled ? `Promo "${p.name}" diaktifkan` : 'Promo dinonaktifkan');
+            }}
             onSaveMenu={async (m) => {
               await saveMenu(m);
               showToast(`Menu "${m.name}" disimpan`);
