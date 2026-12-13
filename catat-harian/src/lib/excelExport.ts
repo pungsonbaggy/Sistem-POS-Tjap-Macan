@@ -21,7 +21,6 @@ export async function exportDailyLogsToExcel(
   });
 
   const totalOmzet = logs.reduce((s, l) => s + l.total, 0);
-  const totalReceived = logs.reduce((s, l) => s + l.amountPaid, 0);
   const totalChange = logs.reduce((s, l) => s + l.changeAmount, 0);
   const totalTransfer = logs
     .filter((l) => l.paymentMethod === 'transfer' || l.paymentMethod === 'qris')
@@ -55,7 +54,7 @@ export async function exportDailyLogsToExcel(
 
   sheet.mergeCells('A2:J2');
   const subCell = sheet.getCell('A2');
-  subCell.value = `Periode: ${label}  |  Transaksi: ${logs.length}  |  Total Transfer: Rp ${totalTransfer.toLocaleString('id-ID')}  |  Total Cash: Rp ${totalCash.toLocaleString('id-ID')}  |  Total Diterima: Rp ${totalReceived.toLocaleString('id-ID')}  |  Total Kembalian: Rp ${totalChange.toLocaleString('id-ID')}  |  Total Tagihan: Rp ${totalOmzet.toLocaleString('id-ID')}`;
+  subCell.value = `Periode: ${label}  |  Transaksi: ${logs.length}  |  Uang Cash: Rp ${totalCash.toLocaleString('id-ID')}  |  Uang Transfer: Rp ${totalTransfer.toLocaleString('id-ID')}  |  Total Uang Transaksi: Rp ${totalOmzet.toLocaleString('id-ID')}  |  Uang Keluar (Kembalian): Rp ${totalChange.toLocaleString('id-ID')}`;
   subCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1D140E' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF2E2' } };
   subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -176,10 +175,10 @@ export async function exportDailyLogsToExcel(
     '',
     '',
     '',
-    'TOTAL KESELURUHAN',
+    'TOTAL TRANSAKSI',
     `${logs.length} trx`,
     totalOmzet,
-    totalReceived,
+    '',
     totalChange,
     '',
     '',
@@ -192,7 +191,7 @@ export async function exportDailyLogsToExcel(
       top: { style: 'medium', color: { argb: 'FF1D140E' } },
       bottom: { style: 'medium', color: { argb: 'FF1D140E' } },
     };
-    if (colNumber >= 6 && colNumber <= 8) {
+    if (colNumber === 6 || colNumber === 8) {
       cell.numFmt = '"Rp "#,##0';
       cell.alignment = { vertical: 'middle', horizontal: 'right' };
     } else if (colNumber === 5) {
@@ -200,13 +199,12 @@ export async function exportDailyLogsToExcel(
     }
   });
 
-  // Detailed Financial Breakdown Block below the table
+  // Clean Financial Breakdown Block below the table (Cash + Transfer = Total, Change separated)
   const summaryStart = totalRowNum + 2;
   const summaryRows: Array<[string, number, string]> = [
-    ['Total Uang Transfer', totalTransfer, 'FFB55B10'],
-    ['Total Uang Cash (Tunai)', totalCash, 'FF146C43'],
-    ['Total Uang Kembalian', totalChange, 'FFC81D1D'],
-    ['Total Uang Keseluruhan yang Diterima', totalReceived, 'FF1D140E'],
+    ['Uang Cash', totalCash, 'FF146C43'],
+    ['Uang Transfer', totalTransfer, 'FFB55B10'],
+    ['Total Uang Transaksi (Cash + Transfer)', totalOmzet, 'FF1D140E'],
   ];
 
   summaryRows.forEach(([title, amount, colorArgb], idx) => {
@@ -234,6 +232,32 @@ export async function exportDailyLogsToExcel(
     });
     r.height = 24;
   });
+
+  // Separated row for Change Paid Out
+  const changeRowNum = summaryStart + summaryRows.length + 1;
+  const changeRow = sheet.getRow(changeRowNum);
+  sheet.mergeCells(`D${changeRowNum}:E${changeRowNum}`);
+  changeRow.getCell(4).value = 'Uang Keluar untuk Kembalian (Terpisah)';
+  changeRow.getCell(4).font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFC81D1D' } };
+  changeRow.getCell(4).alignment = { vertical: 'middle', horizontal: 'left' };
+  changeRow.getCell(4).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F1' } };
+  changeRow.getCell(5).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F1' } };
+
+  changeRow.getCell(6).value = totalChange;
+  changeRow.getCell(6).numFmt = '"Rp "#,##0';
+  changeRow.getCell(6).font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFC81D1D' } };
+  changeRow.getCell(6).alignment = { vertical: 'middle', horizontal: 'right' };
+  changeRow.getCell(6).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F1' } };
+
+  [4, 5, 6].forEach((c) => {
+    changeRow.getCell(c).border = {
+      top: { style: 'thin', color: { argb: 'FFC81D1D' } },
+      bottom: { style: 'thin', color: { argb: 'FFC81D1D' } },
+      left: { style: 'thin', color: { argb: 'FFC81D1D' } },
+      right: { style: 'thin', color: { argb: 'FFC81D1D' } },
+    };
+  });
+  changeRow.height = 24;
 
   // Second Worksheet: Menu Best Seller & Rilis Baru
   const menuSheet = workbook.addWorksheet('Best Seller & Menu Baru');

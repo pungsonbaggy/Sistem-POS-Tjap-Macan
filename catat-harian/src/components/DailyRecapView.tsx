@@ -166,39 +166,40 @@ export function DailyRecapView({ logs, menus, onDeleteLog }: DailyRecapViewProps
         </div>
       )}
 
-      {/* 5 Summary Cards */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-5">
-        <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-3 sm:p-4">
-          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#624D3C]">Total Tagihan</p>
-          <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-[#1D140E]">
-            {formatIDR(summary.total)}
-          </p>
-          <p className="mt-0.5 text-[10px] sm:text-[11px] font-semibold text-[#624D3C]">
-            {summary.count} transaksi
-          </p>
-        </div>
-        <div className="card-hover rounded-2xl border border-[#D97724]/25 bg-white p-3 sm:p-4">
-          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#B55B10]">Total Transfer</p>
-          <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-[#D97724]">
-            {formatIDR(summary.transfer)}
-          </p>
-        </div>
+      {/* 4 Clean Summary Cards: Cash, Transfer, Total Transaksi, & Separated Change */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
         <div className="card-hover rounded-2xl border border-emerald-200 bg-white p-3 sm:p-4">
-          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-emerald-700">Total Cash</p>
+          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-emerald-700">Uang Cash</p>
           <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-emerald-700">
             {formatIDR(summary.cash)}
           </p>
         </div>
-        <div className="card-hover rounded-2xl border border-red-200 bg-white p-3 sm:p-4">
-          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#C81D1D]">Total Kembalian</p>
+        <div className="card-hover rounded-2xl border border-[#D97724]/25 bg-white p-3 sm:p-4">
+          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#B55B10]">Uang Transfer</p>
+          <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-[#D97724]">
+            {formatIDR(summary.transfer)}
+          </p>
+        </div>
+        <div className="card-hover rounded-2xl border border-[#1D140E]/20 bg-[#1D140E] p-3 sm:p-4 text-white">
+          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#ECA036]">
+            Total Uang Transaksi
+          </p>
+          <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-white">
+            {formatIDR(summary.total)}
+          </p>
+          <p className="mt-0.5 text-[10px] sm:text-[11px] font-semibold text-[#FAF2E2]/75">
+            {summary.count} transaksi (Cash + Transfer)
+          </p>
+        </div>
+        <div className="card-hover rounded-2xl border border-dashed border-red-300 bg-red-50/50 p-3 sm:p-4">
+          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#C81D1D]">
+            Uang Keluar (Kembalian)
+          </p>
           <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-[#C81D1D]">
             {formatIDR(summary.change)}
           </p>
-        </div>
-        <div className="card-hover col-span-2 lg:col-span-1 rounded-2xl border border-[#1D140E]/20 bg-[#1D140E] p-3 sm:p-4 text-white">
-          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#ECA036]">Total Diterima</p>
-          <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-white">
-            {formatIDR(summary.received)}
+          <p className="mt-0.5 text-[10px] sm:text-[11px] font-semibold text-[#624D3C]">
+            Terpisah dari total transaksi
           </p>
         </div>
       </div>
