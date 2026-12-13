@@ -55,14 +55,25 @@ export function ThreeMacanBadge({ size = 220, className = '' }: ThreeMacanBadgeP
 
       const faceMat = new THREE.MeshStandardMaterial({
         map: logoTex,
-        metalness: 0.12,
+        metalness: 0.08,
         roughness: 0.35,
       });
 
-      const coinGeo = new THREE.CylinderGeometry(1.32, 1.32, 0.18, 64);
-      const coinMesh = new THREE.Mesh(coinGeo, [rimMat, faceMat, faceMat]);
+      const coinGeo = new THREE.CylinderGeometry(1.32, 1.32, 0.16, 64);
+      const coinMesh = new THREE.Mesh(coinGeo, rimMat);
       coinMesh.rotation.x = Math.PI / 2;
       group.add(coinMesh);
+
+      // Upright front & back medallion faces using CircleGeometry
+      const faceGeo = new THREE.CircleGeometry(1.31, 64);
+      const frontFace = new THREE.Mesh(faceGeo, faceMat);
+      frontFace.position.z = 0.085;
+      group.add(frontFace);
+
+      const backFace = new THREE.Mesh(faceGeo, faceMat);
+      backFace.position.z = -0.085;
+      backFace.rotation.y = Math.PI;
+      group.add(backFace);
 
       const ringGeo = new THREE.TorusGeometry(1.46, 0.045, 20, 72);
       const ringMat = new THREE.MeshStandardMaterial({
@@ -130,6 +141,7 @@ export function ThreeMacanBadge({ size = 220, className = '' }: ThreeMacanBadgeP
         container.removeEventListener('pointermove', onMove);
         container.removeEventListener('pointerleave', onLeave);
         coinGeo.dispose();
+        faceGeo.dispose();
         ringGeo.dispose();
         pGeo.dispose();
         rimMat.dispose();

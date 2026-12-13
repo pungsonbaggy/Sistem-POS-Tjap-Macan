@@ -44,12 +44,6 @@ export function HomeView({
               Pantau Penjualan &amp; Rekening Tjap Macan Secara Real-Time.
             </h2>
 
-            <p className="max-w-xl text-sm text-[#FAF2E2]/80 leading-relaxed">
-              Beranda dan Overview analitikal dapat langsung dicek oleh owner kapan saja tanpa perlu
-              login. Gunakan mode Kasir untuk mencatat pesanan manual dan export Excel lengkap
-              dengan foto bukti pembayaran.
-            </p>
-
             <div className="flex flex-wrap gap-3 pt-1">
               <button
                 type="button"

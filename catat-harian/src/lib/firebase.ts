@@ -111,15 +111,21 @@ export function subscribeCatalog(callbacks: {
 }
 
 export function subscribeDailyLogs(
-  onLogs: (logs: DailyLog[]) => void,
+  onLogs: (logs: DailyLog[], fromCache: boolean) => void,
   onError?: (err: Error) => void
 ): () => void {
   return onSnapshot(
     query(collection(db, 'dailyLogs'), orderBy('createdAt', 'desc')),
     (snap) => {
-      onLogs(snap.docs.map((d) => d.data() as DailyLog));
+      onLogs(
+        snap.docs.map((d) => d.data() as DailyLog),
+        snap.metadata.fromCache
+      );
     },
-    (err) => onError?.(err)
+    (err) => {
+      console.error('[Tjap Macan] subscribeDailyLogs error:', err);
+      onError?.(err);
+    }
   );
 }
 
@@ -168,12 +174,24 @@ export async function saveDailyLog(entry: DailyLog): Promise<void> {
   ]);
 }
 
-export async function syncOverviewBackfill(logs: DailyLog[], existingIds: Set<string>): Promise<void> {
-  const missing = logs.filter((l) => !existingIds.has(l.id));
-  if (missing.length === 0) return;
-  await Promise.all(
-    missing.map((entry) => setDoc(doc(db, 'dailyOverview', entry.id), buildOverviewDoc(entry)))
-  );
+export async function reconcileOverviewWithLogs(
+  logs: DailyLog[],
+  overviewItems: DailyOverview[]
+): Promise<void> {
+  const logIds = new Set(logs.map((l) => l.id));
+  const overviewIds = new Set(overviewItems.map((o) => o.id));
+
+  const missingInOverview = logs.filter((l) => !overviewIds.has(l.id));
+  const orphanedInOverview = overviewItems.filter((o) => !logIds.has(o.id));
+
+  if (missingInOverview.length === 0 && orphanedInOverview.length === 0) return;
+
+  await Promise.all([
+    ...missingInOverview.map((entry) =>
+      setDoc(doc(db, 'dailyOverview', entry.id), buildOverviewDoc(entry))
+    ),
+    ...orphanedInOverview.map((orphan) => deleteDoc(doc(db, 'dailyOverview', orphan.id))),
+  ]);
 }
 
 export async function removeDailyLog(logId: string): Promise<void> {

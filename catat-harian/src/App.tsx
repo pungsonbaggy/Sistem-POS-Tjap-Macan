@@ -24,7 +24,7 @@ import {
   subscribeCatalog,
   subscribeDailyLogs,
   subscribePublicOverview,
-  syncOverviewBackfill,
+  reconcileOverviewWithLogs,
 } from './lib/firebase';
 import { getTodayDateKey } from './lib/helpers';
 import tjapMacanLogo from './assets/tjap-macan-logo.jpg';
@@ -50,6 +50,8 @@ export function App() {
   const [overviewItems, setOverviewItems] = useState<DailyOverview[]>([]);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [logs, setLogs] = useState<DailyLog[]>([]);
+  const [logsServerSynced, setLogsServerSynced] = useState(false);
+  const [logsError, setLogsError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -97,17 +99,27 @@ export function App() {
   // Admin-only real-time listener for full dailyLogs (including proof photos)
   useEffect(() => {
     if (!adminEmail) return;
-    return subscribeDailyLogs(setLogs, (err) =>
-      showToast(`Gagal memuat catatan: ${err.message}`)
+    return subscribeDailyLogs(
+      (items, fromCache) => {
+        setLogs(items);
+        setLogsError(null);
+        if (!fromCache) {
+          setLogsServerSynced(true);
+        }
+      },
+      (err) => {
+        setLogsError(err.message);
+        showToast(`Gagal memuat catatan: ${err.message}`);
+      }
     );
   }, [adminEmail]);
 
-  // Backfill any pre-existing dailyLogs into dailyOverview once when admin is active
+  // Keep dailyOverview 100% in sync with server-confirmed dailyLogs
+  // (backfills missing entries AND removes orphaned entries deleted from dailyLogs)
   useEffect(() => {
-    if (!adminEmail || logs.length === 0) return;
-    const existingIds = new Set(overviewItems.map((i) => i.id));
-    void syncOverviewBackfill(logs, existingIds);
-  }, [adminEmail, logs, overviewItems]);
+    if (!adminEmail || !logsServerSynced || overviewLoading) return;
+    void reconcileOverviewWithLogs(logs, overviewItems);
+  }, [adminEmail, logsServerSynced, overviewLoading, logs, overviewItems]);
 
   const todayCount = (adminEmail ? logs : overviewItems).filter(
     (l) => l.dateKey === getTodayDateKey()
@@ -241,13 +253,20 @@ export function App() {
         )}
 
         {!needsAdminLogin && activeTab === 'recap' && (
-          <DailyRecapView
-            logs={logs}
-            onDeleteLog={async (id) => {
-              await removeDailyLog(id);
-              showToast('Catatan dihapus');
-            }}
-          />
+          <div className="space-y-4">
+            {logsError && (
+              <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-[#C81D1D]">
+                Error memuat Rekap &amp; Excel: {logsError}
+              </div>
+            )}
+            <DailyRecapView
+              logs={logs}
+              onDeleteLog={async (id) => {
+                await removeDailyLog(id);
+                showToast('Catatan dihapus');
+              }}
+            />
+          </div>
         )}
 
         {!needsAdminLogin && activeTab === 'menu' && (

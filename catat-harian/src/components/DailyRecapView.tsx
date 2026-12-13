@@ -26,24 +26,32 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
   const [exportError, setExportError] = useState<string | null>(null);
   const [zoomProof, setZoomProof] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     return logs.filter((l) => {
       if (!showAllDates && l.dateKey !== selectedDate) return false;
-      if (methodFilter !== 'all' && l.paymentMethod !== methodFilter) return false;
+      if (methodFilter !== 'all') {
+        if (methodFilter === 'transfer') {
+          return l.paymentMethod === 'transfer' || l.paymentMethod === 'qris';
+        }
+        return l.paymentMethod === methodFilter;
+      }
       return true;
     });
   }, [logs, selectedDate, showAllDates, methodFilter]);
 
   const summary = useMemo(() => {
     const total = filtered.reduce((s, l) => s + l.total, 0);
+    const received = filtered.reduce((s, l) => s + l.amountPaid, 0);
+    const change = filtered.reduce((s, l) => s + l.changeAmount, 0);
     const transfer = filtered
       .filter((l) => l.paymentMethod === 'transfer' || l.paymentMethod === 'qris')
       .reduce((s, l) => s + l.total, 0);
     const cash = filtered
       .filter((l) => l.paymentMethod === 'cash')
       .reduce((s, l) => s + l.total, 0);
-    return { total, transfer, cash, count: filtered.length };
+    return { total, received, change, transfer, cash, count: filtered.length };
   }, [filtered]);
 
   const handleExportExcel = async () => {
@@ -135,30 +143,39 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
         </div>
       )}
 
-      {/* 4 Summary Cards */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+      {/* 5 Summary Cards */}
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
         <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-[#624D3C]">Total Pemasukan</p>
-          <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#1D140E]">
+          <p className="text-[11px] font-bold uppercase text-[#624D3C]">Total Tagihan</p>
+          <p className="mt-1 font-num text-lg sm:text-xl font-extrabold text-[#1D140E]">
             {formatIDR(summary.total)}
+          </p>
+          <p className="mt-0.5 text-[11px] font-semibold text-[#624D3C]">
+            {summary.count} transaksi
           </p>
         </div>
         <div className="card-hover rounded-2xl border border-[#D97724]/25 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-[#B55B10]">Total Transfer</p>
-          <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#D97724]">
+          <p className="text-[11px] font-bold uppercase text-[#B55B10]">Total Uang Transfer</p>
+          <p className="mt-1 font-num text-lg sm:text-xl font-extrabold text-[#D97724]">
             {formatIDR(summary.transfer)}
           </p>
         </div>
         <div className="card-hover rounded-2xl border border-emerald-200 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-emerald-700">Total Tunai</p>
-          <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-emerald-700">
+          <p className="text-[11px] font-bold uppercase text-emerald-700">Total Uang Cash</p>
+          <p className="mt-1 font-num text-lg sm:text-xl font-extrabold text-emerald-700">
             {formatIDR(summary.cash)}
           </p>
         </div>
-        <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-[#624D3C]">Jumlah Transaksi</p>
-          <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#1D140E]">
-            {summary.count}
+        <div className="card-hover rounded-2xl border border-red-200 bg-white p-4">
+          <p className="text-[11px] font-bold uppercase text-[#C81D1D]">Total Kembalian</p>
+          <p className="mt-1 font-num text-lg sm:text-xl font-extrabold text-[#C81D1D]">
+            {formatIDR(summary.change)}
+          </p>
+        </div>
+        <div className="card-hover col-span-2 lg:col-span-1 rounded-2xl border border-[#1D140E]/20 bg-[#1D140E] p-4 text-white">
+          <p className="text-[11px] font-bold uppercase text-[#ECA036]">Total Uang Diterima</p>
+          <p className="mt-1 font-num text-lg sm:text-xl font-extrabold text-white">
+            {formatIDR(summary.received)}
           </p>
         </div>
       </div>
@@ -252,13 +269,24 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
                   {confirmDeleteId === log.id ? (
                     <button
                       type="button"
+                      disabled={deletingId === log.id}
                       onClick={async () => {
-                        await onDeleteLog(log.id);
-                        setConfirmDeleteId(null);
+                        setDeletingId(log.id);
+                        setExportError(null);
+                        try {
+                          await onDeleteLog(log.id);
+                          setConfirmDeleteId(null);
+                        } catch (err) {
+                          setExportError(
+                            err instanceof Error ? err.message : 'Gagal menghapus catatan.'
+                          );
+                        } finally {
+                          setDeletingId(null);
+                        }
                       }}
-                      className="rounded-full bg-[#C81D1D] px-3 py-1 text-xs font-extrabold text-white"
+                      className="rounded-full bg-[#C81D1D] px-3 py-1 text-xs font-extrabold text-white disabled:opacity-50"
                     >
-                      Hapus?
+                      {deletingId === log.id ? 'Menghapus...' : 'Hapus?'}
                     </button>
                   ) : (
                     <button
