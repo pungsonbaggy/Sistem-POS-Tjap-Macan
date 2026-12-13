@@ -1,0 +1,209 @@
+import ExcelJS from 'exceljs';
+import type { DailyLog } from '../types';
+import { formatDateTimeID } from './helpers';
+
+/**
+ * Generates a real Microsoft Excel (.xlsx) report with embedded payment proof
+ * photos directly inside the "Bukti Pembayaran" column alongside QRIS/TUNAI status.
+ */
+export async function exportDailyLogsToExcel(
+  logs: DailyLog[],
+  label: string
+): Promise<void> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Tjap Macan Catatan Kasir';
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet('Rekap Transaksi', {
+    views: [{ state: 'frozen', ySplit: 5 }],
+  });
+
+  const totalOmzet = logs.reduce((s, l) => s + l.total, 0);
+  const totalQris = logs
+    .filter((l) => l.paymentMethod === 'qris')
+    .reduce((s, l) => s + l.total, 0);
+  const totalCash = logs
+    .filter((l) => l.paymentMethod === 'cash')
+    .reduce((s, l) => s + l.total, 0);
+
+  // Column definitions
+  sheet.columns = [
+    { key: 'no', width: 6 },
+    { key: 'waktu', width: 20 },
+    { key: 'pelanggan', width: 18 },
+    { key: 'items', width: 34 },
+    { key: 'metode', width: 12 },
+    { key: 'total', width: 16 },
+    { key: 'bayar', width: 16 },
+    { key: 'kembalian', width: 16 },
+    { key: 'catatan', width: 22 },
+    { key: 'bukti', width: 22 },
+  ];
+
+  // Title Block
+  sheet.mergeCells('A1:J1');
+  const titleCell = sheet.getCell('A1');
+  titleCell.value = `LAPORAN CATATAN TRANSAKSI HARIAN — TJAP MACAN`;
+  titleCell.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D140E' } };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  sheet.getRow(1).height = 30;
+
+  sheet.mergeCells('A2:J2');
+  const subCell = sheet.getCell('A2');
+  subCell.value = `Periode: ${label}   |   Jumlah Transaksi: ${logs.length}   |   QRIS: Rp ${totalQris.toLocaleString('id-ID')}   |   TUNAI: Rp ${totalCash.toLocaleString('id-ID')}   |   TOTAL: Rp ${totalOmzet.toLocaleString('id-ID')}`;
+  subCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1D140E' } };
+  subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF2E2' } };
+  subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  sheet.getRow(2).height = 24;
+
+  sheet.getRow(3).height = 8;
+
+  // Table Header Row (Row 4 -> wait ySplit: 5 so put header on Row 5 or Row 4)
+  const headerRow = sheet.getRow(4);
+  headerRow.values = [
+    'No',
+    'Tanggal & Jam',
+    'Pelanggan',
+    'Rincian Pesanan',
+    'Metode',
+    'Total (Rp)',
+    'Uang Diterima',
+    'Kembalian',
+    'Catatan',
+    'Bukti Pembayaran',
+  ];
+  headerRow.height = 26;
+  headerRow.eachCell((cell) => {
+    cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD97724' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FFB55B10' } },
+      bottom: { style: 'thin', color: { argb: 'FFB55B10' } },
+      left: { style: 'thin', color: { argb: 'FFB55B10' } },
+      right: { style: 'thin', color: { argb: 'FFB55B10' } },
+    };
+  });
+
+  // Update frozen pane cleanly below row 4
+  sheet.views = [{ state: 'frozen', ySplit: 4 }];
+
+  // Populate Data Rows + Embed Proof Images
+  logs.forEach((log, idx) => {
+    const rowNumber = 5 + idx;
+    const itemText = log.items
+      .map((i) => `${i.qty}x ${i.name}${i.variantName ? ` (${i.variantName})` : ''}`)
+      .join('\n');
+
+    const row = sheet.getRow(rowNumber);
+    row.values = [
+      idx + 1,
+      formatDateTimeID(log.createdAt),
+      log.customerName || 'Pelanggan',
+      itemText,
+      log.paymentMethod === 'qris' ? 'QRIS' : 'TUNAI',
+      log.total,
+      log.amountPaid,
+      log.changeAmount,
+      log.note || '-',
+      log.proofImageUrl ? '' : 'Tidak ada foto',
+    ];
+
+    const hasImage = Boolean(log.proofImageUrl && log.proofImageUrl.startsWith('data:image/'));
+    row.height = hasImage ? 96 : Math.max(24, log.items.length * 16 + 8);
+
+    row.eachCell((cell, colNumber) => {
+      cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF1D140E' } };
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal:
+          colNumber === 1 || colNumber === 5 || colNumber === 10
+            ? 'center'
+            : colNumber >= 6 && colNumber <= 8
+            ? 'right'
+            : 'left',
+        wrapText: true,
+      };
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFE5D5BE' } },
+        bottom: { style: 'thin', color: { argb: 'FFE5D5BE' } },
+        left: { style: 'thin', color: { argb: 'FFE5D5BE' } },
+        right: { style: 'thin', color: { argb: 'FFE5D5BE' } },
+      };
+
+      if (colNumber >= 6 && colNumber <= 8) {
+        cell.numFmt = '"Rp "#,##0';
+      }
+
+      if (colNumber === 5) {
+        cell.font = {
+          name: 'Calibri',
+          size: 10,
+          bold: true,
+          color: { argb: log.paymentMethod === 'qris' ? 'FFB55B10' : 'FF146C43' },
+        };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: log.paymentMethod === 'qris' ? 'FFFFF3E0' : 'FFE8F5E9' },
+        };
+      }
+    });
+
+    if (hasImage && log.proofImageUrl) {
+      const isPng = log.proofImageUrl.startsWith('data:image/png');
+      const imageId = workbook.addImage({
+        base64: log.proofImageUrl,
+        extension: isPng ? 'png' : 'jpeg',
+      });
+      sheet.addImage(imageId, {
+        tl: { col: 9.08, row: rowNumber - 1 + 0.06 },
+        ext: { width: 112, height: 112 },
+      });
+    }
+  });
+
+  // Grand Total Footer Row
+  const totalRowNum = 5 + logs.length;
+  const totalRow = sheet.getRow(totalRowNum);
+  totalRow.values = [
+    '',
+    '',
+    '',
+    'TOTAL KESELURUHAN',
+    `${logs.length} trx`,
+    totalOmzet,
+    logs.reduce((s, l) => s + l.amountPaid, 0),
+    logs.reduce((s, l) => s + l.changeAmount, 0),
+    '',
+    '',
+  ];
+  totalRow.height = 28;
+  totalRow.eachCell((cell, colNumber) => {
+    cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1D140E' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF2E2' } };
+    cell.border = {
+      top: { style: 'medium', color: { argb: 'FF1D140E' } },
+      bottom: { style: 'medium', color: { argb: 'FF1D140E' } },
+    };
+    if (colNumber >= 6 && colNumber <= 8) {
+      cell.numFmt = '"Rp "#,##0';
+      cell.alignment = { vertical: 'middle', horizontal: 'right' };
+    } else if (colNumber === 5) {
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    }
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  const safeLabel = label.replace(/[^a-zA-Z0-9-_]/g, '-');
+  link.download = `Catatan-Tjap-Macan-${safeLabel}.xlsx`;
+  link.click();
+  URL.revokeObjectURL(url);
+}

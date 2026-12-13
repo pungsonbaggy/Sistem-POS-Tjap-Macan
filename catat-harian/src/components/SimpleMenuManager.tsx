@@ -1,0 +1,278 @@
+import React, { useState } from 'react';
+import { Edit3, FolderPlus, Plus, Trash2, X } from 'lucide-react';
+import type { Category, MenuItem } from '../types';
+import { formatIDR } from '../lib/helpers';
+
+interface SimpleMenuManagerProps {
+  categories: Category[];
+  menus: MenuItem[];
+  onSaveMenu: (menu: MenuItem) => Promise<void>;
+  onDeleteMenu: (id: string) => Promise<void>;
+  onSaveCategory: (cat: Category) => Promise<void>;
+  onDeleteCategory: (id: string) => Promise<void>;
+}
+
+export function SimpleMenuManager({
+  categories,
+  menus,
+  onSaveMenu,
+  onDeleteMenu,
+  onSaveCategory,
+  onDeleteCategory,
+}: SimpleMenuManagerProps) {
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<MenuItem | null>(null);
+  const [name, setName] = useState('');
+  const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
+  const [price, setPrice] = useState('');
+  const [description, setDescription] = useState('');
+  const [newCatName, setNewCatName] = useState('');
+  const [catOpen, setCatOpen] = useState(false);
+
+  const openAdd = () => {
+    setEditing(null);
+    setName('');
+    setCategoryId(categories[0]?.id ?? '');
+    setPrice('');
+    setDescription('');
+    setModalOpen(true);
+  };
+
+  const openEdit = (m: MenuItem) => {
+    setEditing(m);
+    setName(m.name);
+    setCategoryId(m.categoryId);
+    setPrice(String(m.price));
+    setDescription(m.description);
+    setModalOpen(true);
+  };
+
+  const handleSaveMenu = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    await onSaveMenu({
+      id: editing?.id ?? `menu-${Date.now()}`,
+      name: name.trim(),
+      categoryId: categoryId || categories[0]?.id || 'cat-kopi',
+      price: Math.max(0, Number(price) || 0),
+      description: description.trim(),
+      imageUrl: editing?.imageUrl,
+      available: editing?.available ?? true,
+      variants: editing?.variants ?? [],
+      createdAt: editing?.createdAt ?? new Date().toISOString(),
+    });
+    setModalOpen(false);
+  };
+
+  const handleAddCat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatName.trim()) return;
+    await onSaveCategory({
+      id: `cat-${Date.now()}`,
+      name: newCatName.trim(),
+      emoji: '',
+      order: categories.length + 1,
+    });
+    setNewCatName('');
+    setCatOpen(false);
+  };
+
+  return (
+    <div className="space-y-5 pb-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-extrabold text-[#1D140E]">Daftar Menu Tjap Macan</h2>
+          <p className="text-xs text-[#624D3C]">
+            Tersinkron otomatis dengan database Cloud Firestore Tjap Macan.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setCatOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#8A5624]/22 bg-white px-4 py-2 text-xs font-extrabold text-[#1D140E]"
+          >
+            <FolderPlus className="h-3.5 w-3.5 text-[#D97724]" />
+            <span>Kategori Baru</span>
+          </button>
+          <button
+            type="button"
+            onClick={openAdd}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#C81D1D] px-4 py-2 text-xs font-extrabold text-white"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Tambah Menu</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Category Chips */}
+      <div className="flex flex-wrap gap-2">
+        {categories.map((c) => (
+          <span
+            key={c.id}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#8A5624]/18 bg-white px-3 py-1 text-xs font-bold text-[#1D140E]"
+          >
+            <span>{c.name}</span>
+            {categories.length > 1 && (
+              <button
+                type="button"
+                onClick={() => onDeleteCategory(c.id)}
+                className="text-[#937A65] hover:text-[#C81D1D]"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </span>
+        ))}
+      </div>
+
+      {/* Menu Grid */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {menus.map((m) => (
+          <div
+            key={m.id}
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[#8A5624]/16 bg-white p-4"
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-extrabold text-[#1D140E] truncate">{m.name}</p>
+              <p className="font-num text-xs font-bold text-[#C81D1D]">{formatIDR(m.price)}</p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => openEdit(m)}
+                aria-label={`Edit ${m.name}`}
+                className="rounded-full bg-[#FAF2E2] p-2 text-[#1D140E]"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onDeleteMenu(m.id)}
+                aria-label={`Hapus ${m.name}`}
+                className="rounded-full bg-red-50 p-2 text-[#C81D1D]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Add/Edit Menu Modal */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveMenu}
+            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#1D140E]">
+                {editing ? 'Edit Menu' : 'Tambah Menu Baru'}
+              </h3>
+              <button type="button" onClick={() => setModalOpen(false)}>
+                <X className="h-5 w-5 text-[#624D3C]" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold mb-1">Nama Menu *</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full rounded-xl border border-[#8A5624]/22 bg-[#FAF2E2]/40 px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold mb-1">Kategori</label>
+                  <select
+                    value={categoryId}
+                    onChange={(e) => setCategoryId(e.target.value)}
+                    className="w-full rounded-xl border border-[#8A5624]/22 bg-[#FAF2E2]/40 px-3 py-2 text-sm"
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">Harga (Rp) *</label>
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    className="w-full rounded-xl border border-[#8A5624]/22 bg-[#FAF2E2]/40 px-3.5 py-2 font-num text-sm font-bold"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1">Deskripsi Singkat</label>
+                <input
+                  type="text"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full rounded-xl border border-[#8A5624]/22 bg-[#FAF2E2]/40 px-3.5 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full rounded-full bg-[#C81D1D] py-3 text-xs font-extrabold text-white"
+            >
+              Simpan Menu
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Add Category Modal */}
+      {catOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+          onClick={() => setCatOpen(false)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleAddCat}
+            className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#1D140E]">Kategori Baru</h3>
+              <button type="button" onClick={() => setCatOpen(false)}>
+                <X className="h-5 w-5 text-[#624D3C]" />
+              </button>
+            </div>
+            <input
+              type="text"
+              required
+              value={newCatName}
+              onChange={(e) => setNewCatName(e.target.value)}
+              placeholder="Nama kategori"
+              className="w-full rounded-xl border border-[#8A5624]/22 bg-[#FAF2E2]/40 px-3.5 py-2.5 text-sm"
+            />
+            <button
+              type="submit"
+              className="w-full rounded-full bg-[#D97724] py-2.5 text-xs font-extrabold text-white"
+            >
+              Simpan Kategori
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

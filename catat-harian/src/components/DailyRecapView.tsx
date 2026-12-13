@@ -1,0 +1,291 @@
+import { useMemo, useState } from 'react';
+import {
+  Banknote,
+  Calendar,
+  Download,
+  Image as ImageIcon,
+  QrCode,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type { DailyLog, PaymentMethod } from '../types';
+import { formatDateTimeID, formatIDR, formatTimeOnlyID, getTodayDateKey } from '../lib/helpers';
+import { exportDailyLogsToExcel } from '../lib/excelExport';
+
+interface DailyRecapViewProps {
+  logs: DailyLog[];
+  onDeleteLog: (logId: string) => Promise<void>;
+}
+
+export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
+  const todayKey = getTodayDateKey();
+  const [selectedDate, setSelectedDate] = useState<string>(todayKey);
+  const [showAllDates, setShowAllDates] = useState(false);
+  const [methodFilter, setMethodFilter] = useState<'all' | PaymentMethod>('all');
+  const [exporting, setExporting] = useState(false);
+  const [zoomProof, setZoomProof] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const filtered = useMemo(() => {
+    return logs.filter((l) => {
+      if (!showAllDates && l.dateKey !== selectedDate) return false;
+      if (methodFilter !== 'all' && l.paymentMethod !== methodFilter) return false;
+      return true;
+    });
+  }, [logs, selectedDate, showAllDates, methodFilter]);
+
+  const summary = useMemo(() => {
+    const total = filtered.reduce((s, l) => s + l.total, 0);
+    const qris = filtered
+      .filter((l) => l.paymentMethod === 'qris')
+      .reduce((s, l) => s + l.total, 0);
+    const cash = filtered
+      .filter((l) => l.paymentMethod === 'cash')
+      .reduce((s, l) => s + l.total, 0);
+    return { total, qris, cash, count: filtered.length };
+  }, [filtered]);
+
+  const handleExportExcel = async () => {
+    if (filtered.length === 0) return;
+    setExporting(true);
+    try {
+      const label = showAllDates ? 'Semua-Tanggal' : selectedDate;
+      await exportDailyLogsToExcel(filtered, label);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5 pb-10">
+      {/* Top Filter & Export Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#8A5624]/18 bg-white p-4 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setShowAllDates(false);
+              setSelectedDate(todayKey);
+            }}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
+              !showAllDates && selectedDate === todayKey
+                ? 'bg-[#1D140E] text-white'
+                : 'bg-[#FAF2E2] text-[#624D3C]'
+            }`}
+          >
+            Hari Ini
+          </button>
+
+          <label className="inline-flex items-center gap-1.5 rounded-full border border-[#8A5624]/20 bg-[#FAF2E2]/60 px-3 py-1 text-xs font-bold text-[#1D140E]">
+            <Calendar className="h-3.5 w-3.5 text-[#D97724]" />
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => {
+                setSelectedDate(e.target.value);
+                setShowAllDates(false);
+              }}
+              className="bg-transparent text-xs font-bold focus:outline-none"
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={() => setShowAllDates(true)}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
+              showAllDates ? 'bg-[#1D140E] text-white' : 'bg-[#FAF2E2] text-[#624D3C]'
+            }`}
+          >
+            Semua Tanggal
+          </button>
+
+          <select
+            value={methodFilter}
+            onChange={(e) => setMethodFilter(e.target.value as 'all' | PaymentMethod)}
+            aria-label="Filter metode pembayaran"
+            className="rounded-full border border-[#8A5624]/20 bg-white px-3 py-1.5 text-xs font-extrabold text-[#1D140E]"
+          >
+            <option value="all">Semua Metode</option>
+            <option value="qris">QRIS Saja</option>
+            <option value="cash">Tunai Saja</option>
+          </select>
+        </div>
+
+        <button
+          type="button"
+          disabled={filtered.length === 0 || exporting}
+          onClick={handleExportExcel}
+          className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-45"
+        >
+          <Download className="h-4 w-4" />
+          <span>{exporting ? 'Menyiapkan Excel...' : 'Export Excel (.xlsx + Foto)'}</span>
+        </button>
+      </div>
+
+      {/* 4 Summary Cards */}
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        <div className="rounded-2xl border border-[#8A5624]/16 bg-white p-4">
+          <p className="text-[11px] font-bold uppercase text-[#624D3C]">Total Pemasukan</p>
+          <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#1D140E]">
+            {formatIDR(summary.total)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#D97724]/25 bg-white p-4">
+          <p className="text-[11px] font-bold uppercase text-[#B55B10]">Total QRIS</p>
+          <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#D97724]">
+            {formatIDR(summary.qris)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-emerald-200 bg-white p-4">
+          <p className="text-[11px] font-bold uppercase text-emerald-700">Total Tunai</p>
+          <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-emerald-700">
+            {formatIDR(summary.cash)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#8A5624]/16 bg-white p-4">
+          <p className="text-[11px] font-bold uppercase text-[#624D3C]">Jumlah Transaksi</p>
+          <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#1D140E]">
+            {summary.count}
+          </p>
+        </div>
+      </div>
+
+      {/* Recorded Transactions List */}
+      <div className="rounded-3xl border border-[#8A5624]/16 bg-white overflow-hidden shadow-2xs">
+        {filtered.length === 0 ? (
+          <div className="p-12 text-center text-sm font-bold text-[#624D3C]">
+            Belum ada catatan transaksi untuk periode ini.
+          </div>
+        ) : (
+          <div className="divide-y divide-[#8A5624]/10">
+            {filtered.map((log) => (
+              <div
+                key={log.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 hover:bg-[#FAF2E2]/45 transition"
+              >
+                <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                  {/* Proof Thumbnail */}
+                  {log.proofImageUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => setZoomProof(log.proofImageUrl ?? null)}
+                      className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#8A5624]/20 bg-[#FAF2E2]"
+                      title="Perbesar bukti pembayaran"
+                    >
+                      <img
+                        src={log.proofImageUrl}
+                        alt="Bukti pembayaran"
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                  ) : (
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-[#8A5624]/20 bg-[#FAF2E2]/50 text-[#937A65]">
+                      <ImageIcon className="h-5 w-5" />
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                          log.paymentMethod === 'qris'
+                            ? 'bg-[#D97724]/15 text-[#B55B10]'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        {log.paymentMethod === 'qris' ? (
+                          <QrCode className="h-3 w-3" />
+                        ) : (
+                          <Banknote className="h-3 w-3" />
+                        )}
+                        {log.paymentMethod === 'qris' ? 'QRIS' : 'TUNAI'}
+                      </span>
+                      <span className="text-xs font-extrabold text-[#1D140E]">
+                        {log.customerName || 'Pelanggan'}
+                      </span>
+                      <span className="text-[11px] text-[#937A65]">
+                        {showAllDates
+                          ? formatDateTimeID(log.createdAt)
+                          : formatTimeOnlyID(log.createdAt)}
+                      </span>
+                    </div>
+
+                    <p className="mt-1 text-xs text-[#624D3C]">
+                      {log.items
+                        .map((i) => `${i.qty}x ${i.name}${i.variantName ? ` (${i.variantName})` : ''}`)
+                        .join(', ')}
+                    </p>
+
+                    {log.paymentMethod === 'cash' && (
+                      <p className="mt-0.5 font-num text-[11px] font-semibold text-emerald-700">
+                        Diterima: {formatIDR(log.amountPaid)} • Kembalian:{' '}
+                        {formatIDR(log.changeAmount)}
+                      </p>
+                    )}
+
+                    {log.note && (
+                      <p className="mt-0.5 text-[11px] italic text-[#937A65]">
+                        Catatan: {log.note}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                  <span className="font-num text-base font-extrabold text-[#1D140E]">
+                    {formatIDR(log.total)}
+                  </span>
+
+                  {confirmDeleteId === log.id ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await onDeleteLog(log.id);
+                        setConfirmDeleteId(null);
+                      }}
+                      className="rounded-full bg-[#C81D1D] px-3 py-1 text-xs font-extrabold text-white"
+                    >
+                      Hapus?
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(log.id)}
+                      aria-label="Hapus catatan"
+                      className="rounded-full p-2 text-[#937A65] hover:bg-red-50 hover:text-[#C81D1D]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Proof Photo Lightbox */}
+      {zoomProof && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setZoomProof(null)}
+        >
+          <div className="relative max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setZoomProof(null)}
+              className="absolute -top-10 right-0 rounded-full bg-white p-2 text-[#1D140E]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <img
+              src={zoomProof}
+              alt="Bukti pembayaran penuh"
+              className="max-h-[82vh] w-full rounded-2xl bg-white object-contain"
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

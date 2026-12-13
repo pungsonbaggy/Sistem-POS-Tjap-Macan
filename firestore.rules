@@ -132,6 +132,25 @@ rules_version = '2';
 //    Fields: Private operational settings (cashier PIN, daily revenue target,
 //            shift cashier roster, printer width, internal integration config).
 //
+// 9. Collection: dailyLogs
+//    Document ID: {logId}
+//    Access: Admin ONLY (read, create, update, delete) — never accessible to
+//            unauthenticated or anonymous users.
+//    Fields:
+//      - id: string (required, immutable, 1..100 chars)
+//      - dateKey: string (required, YYYY-MM-DD format)
+//      - createdAt: timestamp | ISO-8601 string (required, immutable)
+//      - updatedAt: timestamp | ISO-8601 string | null (optional)
+//      - customerName: string | null (optional, 0..100 chars)
+//      - note: string | null (optional, 0..300 chars)
+//      - items: list<CartItem> (required, 1..100 items)
+//      - total: number (required, 0..1000000000)
+//      - paymentMethod: string (required, 'cash' | 'qris')
+//      - amountPaid: number (required, 0..1000000000)
+//      - changeAmount: number (required, 0..1000000000)
+//      - proofImageUrl: string | null (optional, valid image ref, <= 400000 chars)
+//      - recordedBy: string | null (optional, 0..120 chars)
+//
 // =============================================================================
 
 service cloud.firestore {
@@ -634,6 +653,33 @@ service cloud.firestore {
         isValidOptionalNullableString(data, 'updatedBy', 0, 128);
     }
 
+    function isValidDailyLog(data) {
+      return hasRequiredFields([
+          'id', 'dateKey', 'createdAt', 'items', 'total',
+          'paymentMethod', 'amountPaid', 'changeAmount'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'dateKey', 'createdAt', 'updatedAt', 'customerName', 'note',
+          'items', 'total', 'paymentMethod', 'amountPaid', 'changeAmount',
+          'proofImageUrl', 'recordedBy'
+        ]) &&
+        validStringLength('id', 1, 100) &&
+        data.dateKey is string &&
+        data.dateKey.size() == 10 &&
+        data.dateKey.matches("^\\d{4}-\\d{2}-\\d{2}$") &&
+        isValidTimestamp(data.createdAt) &&
+        isValidOptionalNullableTimestamp(data, 'updatedAt') &&
+        isValidOptionalNullableString(data, 'customerName', 0, 100) &&
+        isValidOptionalNullableString(data, 'note', 0, 300) &&
+        isValidCartItemsList(data.items, 100) &&
+        data.total is number && data.total >= 0 && data.total <= 1000000000 &&
+        data.paymentMethod is string && data.paymentMethod in ['cash', 'qris'] &&
+        data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 1000000000 &&
+        data.changeAmount is number && data.changeAmount >= 0 && data.changeAmount <= 1000000000 &&
+        isValidOptionalImageRef(data, 'proofImageUrl') &&
+        isValidOptionalNullableString(data, 'recordedBy', 0, 120);
+    }
+
     // =========================================================================
     // Collection Rules
     // =========================================================================
@@ -758,6 +804,16 @@ service cloud.firestore {
       allow update: if isAdmin() &&
         isValidPrivateSettings(request.resource.data) &&
         isImmutableIfPresent('createdAt');
+      allow delete: if isAdmin();
+    }
+
+    // 9. Standalone Daily Cashier Logbook: dailyLogs/{logId}
+    match /dailyLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidDailyLog(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidDailyLog(request.resource.data) &&
+        areImmutableFieldsUnchanged(['id', 'createdAt']);
       allow delete: if isAdmin();
     }
 

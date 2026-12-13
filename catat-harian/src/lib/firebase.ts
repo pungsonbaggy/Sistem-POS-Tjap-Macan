@@ -1,0 +1,139 @@
+import { initializeApp, getApps } from 'firebase/app';
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
+  signOut,
+  onAuthStateChanged,
+  type User,
+} from 'firebase/auth';
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  setDoc,
+  deleteDoc,
+  onSnapshot,
+  query,
+  orderBy,
+} from 'firebase/firestore';
+import type { Category, DailyLog, MenuItem } from '../types';
+
+const firebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID as string,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET as string,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID as string,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID as string,
+};
+
+const app = getApps()[0] ?? initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) clean[k] = v;
+  }
+  return clean as Partial<T>;
+}
+
+export async function isAuthorizedAdmin(user: User): Promise<boolean> {
+  if (user.isAnonymous) return false;
+  try {
+    const snap = await getDoc(doc(db, 'admins', user.uid));
+    return snap.exists();
+  } catch {
+    return false;
+  }
+}
+
+export async function loginAdminEmail(email: string, password: string): Promise<User> {
+  const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+  const ok = await isAuthorizedAdmin(cred.user);
+  if (!ok) {
+    await signOut(auth);
+    throw new Error('Akun ini tidak terdaftar sebagai Admin Tjap Macan.');
+  }
+  return cred.user;
+}
+
+export async function loginAdminGoogle(): Promise<User> {
+  const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+  const ok = await isAuthorizedAdmin(cred.user);
+  if (!ok) {
+    await signOut(auth);
+    throw new Error('Akun Google ini belum terdaftar sebagai Admin Tjap Macan.');
+  }
+  return cred.user;
+}
+
+export async function logoutAdmin(): Promise<void> {
+  await signOut(auth);
+}
+
+export function subscribeAuth(cb: (user: User | null) => void): () => void {
+  return onAuthStateChanged(auth, cb);
+}
+
+export function subscribeCatalog(callbacks: {
+  onCategories: (cats: Category[]) => void;
+  onMenus: (menus: MenuItem[]) => void;
+}): () => void {
+  const unsubCats = onSnapshot(
+    query(collection(db, 'categories'), orderBy('order', 'asc')),
+    (snap) => {
+      callbacks.onCategories(snap.docs.map((d) => d.data() as Category));
+    }
+  );
+
+  const unsubMenus = onSnapshot(collection(db, 'menus'), (snap) => {
+    callbacks.onMenus(snap.docs.map((d) => d.data() as MenuItem));
+  });
+
+  return () => {
+    unsubCats();
+    unsubMenus();
+  };
+}
+
+export function subscribeDailyLogs(onLogs: (logs: DailyLog[]) => void): () => void {
+  return onSnapshot(
+    query(collection(db, 'dailyLogs'), orderBy('createdAt', 'desc')),
+    (snap) => {
+      onLogs(snap.docs.map((d) => d.data() as DailyLog));
+    }
+  );
+}
+
+export async function saveDailyLog(entry: DailyLog): Promise<void> {
+  const payload = stripUndefined({
+    ...entry,
+    items: entry.items.map((item) => stripUndefined({ ...item })),
+  });
+  await setDoc(doc(db, 'dailyLogs', entry.id), payload);
+}
+
+export async function removeDailyLog(logId: string): Promise<void> {
+  await deleteDoc(doc(db, 'dailyLogs', logId));
+}
+
+export async function saveMenu(menu: MenuItem): Promise<void> {
+  await setDoc(doc(db, 'menus', menu.id), stripUndefined({ ...menu }));
+}
+
+export async function removeMenu(menuId: string): Promise<void> {
+  await deleteDoc(doc(db, 'menus', menuId));
+}
+
+export async function saveCategory(cat: Category): Promise<void> {
+  await setDoc(doc(db, 'categories', cat.id), cat);
+}
+
+export async function removeCategory(catId: string): Promise<void> {
+  await deleteDoc(doc(db, 'categories', catId));
+}
