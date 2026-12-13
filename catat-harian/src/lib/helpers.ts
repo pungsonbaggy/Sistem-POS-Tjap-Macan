@@ -1,9 +1,12 @@
 import { Buffer } from 'buffer';
 import jpeg from 'jpeg-js';
 
-if (typeof (globalThis as { Buffer?: typeof Buffer }).Buffer === 'undefined') {
-  (globalThis as { Buffer?: typeof Buffer }).Buffer = Buffer;
+function ensureBufferGlobal(): void {
+  if (typeof window !== 'undefined' && !(window as unknown as { Buffer?: typeof Buffer }).Buffer) {
+    (window as unknown as { Buffer?: typeof Buffer }).Buffer = Buffer;
+  }
 }
+ensureBufferGlobal();
 
 export function formatIDR(amount: number): string {
   const safe = Math.round(Number.isFinite(amount) ? amount : 0);
@@ -98,6 +101,7 @@ function resizeRgba(
 }
 
 function compressJpegPureJs(bytes: Uint8Array, maxSize: number, qualityPercent: number): string {
+  ensureBufferGlobal();
   const decoded = jpeg.decode(bytes, {
     useTArray: true,
     formatAsRGBA: true,
