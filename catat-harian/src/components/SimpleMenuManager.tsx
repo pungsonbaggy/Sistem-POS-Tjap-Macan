@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Edit3, FolderPlus, Plus, Trash2, X } from 'lucide-react';
-import type { Category, MenuItem } from '../types';
+import { Edit3, FolderPlus, Plus, Snowflake, Trash2, X } from 'lucide-react';
+import type { Category, MenuItem, MenuVariant } from '../types';
 import { formatIDR } from '../lib/helpers';
 
 interface SimpleMenuManagerProps {
@@ -26,6 +26,7 @@ export function SimpleMenuManager({
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
+  const [variants, setVariants] = useState<MenuVariant[]>([]);
   const [newCatName, setNewCatName] = useState('');
   const [catOpen, setCatOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -38,6 +39,7 @@ export function SimpleMenuManager({
     setCategoryId(categories[0]?.id ?? '');
     setPrice('');
     setDescription('');
+    setVariants([{ id: 'var-ice', name: 'Ice', priceDelta: 0 }]);
     setModalOpen(true);
   };
 
@@ -47,7 +49,32 @@ export function SimpleMenuManager({
     setCategoryId(m.categoryId);
     setPrice(String(m.price));
     setDescription(m.description);
+    setVariants(m.variants ? m.variants.map((v) => ({ ...v })) : []);
     setModalOpen(true);
+  };
+
+  const toggleIceVariant = () => {
+    const hasIce = variants.some((v) => v.name.trim().toLowerCase() === 'ice');
+    if (hasIce) {
+      setVariants((prev) => prev.filter((v) => v.name.trim().toLowerCase() !== 'ice'));
+    } else {
+      setVariants((prev) => [{ id: `var-ice-${Date.now()}`, name: 'Ice', priceDelta: 0 }, ...prev]);
+    }
+  };
+
+  const addCustomVariant = () => {
+    setVariants((prev) => [
+      ...prev,
+      { id: `var-${Date.now()}`, name: '', priceDelta: 0 },
+    ]);
+  };
+
+  const updateVariant = (idx: number, patch: Partial<MenuVariant>) => {
+    setVariants((prev) => prev.map((v, i) => (i === idx ? { ...v, ...patch } : v)));
+  };
+
+  const removeVariant = (idx: number) => {
+    setVariants((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleSaveMenu = async (e: React.FormEvent) => {
@@ -56,6 +83,14 @@ export function SimpleMenuManager({
     setSaving(true);
     setError(null);
     try {
+      const cleanedVariants = variants
+        .map((v) => ({
+          id: v.id || `var-${Date.now()}`,
+          name: v.name.trim(),
+          priceDelta: Number.isFinite(v.priceDelta) ? v.priceDelta : 0,
+        }))
+        .filter((v) => v.name.length > 0);
+
       await onSaveMenu({
         ...(editing ?? {}),
         id: editing?.id ?? `menu-${Date.now()}`,
@@ -65,7 +100,7 @@ export function SimpleMenuManager({
         description: description.trim(),
         imageUrl: editing?.imageUrl,
         available: editing?.available ?? true,
-        variants: editing?.variants ?? [],
+        variants: cleanedVariants,
         createdAt: editing?.createdAt ?? new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
@@ -153,11 +188,16 @@ export function SimpleMenuManager({
         {menus.map((m) => (
           <div
             key={m.id}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-[#8A5624]/16 bg-white p-4"
+            className="card-hover flex items-center justify-between gap-3 rounded-2xl border border-[#8A5624]/16 bg-white p-4"
           >
             <div className="min-w-0">
               <p className="text-sm font-extrabold text-[#1D140E] truncate">{m.name}</p>
               <p className="font-num text-xs font-bold text-[#C81D1D]">{formatIDR(m.price)}</p>
+              {m.variants && m.variants.length > 0 && (
+                <p className="mt-0.5 text-[11px] font-semibold text-[#624D3C] truncate">
+                  Varian: {m.variants.map((v) => v.name).join(', ')}
+                </p>
+              )}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
@@ -264,6 +304,73 @@ export function SimpleMenuManager({
                   onChange={(e) => setDescription(e.target.value)}
                   className="w-full rounded-xl border border-[#8A5624]/22 bg-[#FAF2E2]/40 px-3.5 py-2 text-xs"
                 />
+              </div>
+
+              {/* Variants Editor (default preset: Ice) */}
+              <div className="rounded-2xl border border-[#8A5624]/16 bg-[#FAF2E2]/45 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[#1D140E]">Variasi Menu</span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={toggleIceVariant}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold transition ${
+                        variants.some((v) => v.name.trim().toLowerCase() === 'ice')
+                          ? 'bg-[#D97724] text-white'
+                          : 'border border-[#8A5624]/25 bg-white text-[#1D140E]'
+                      }`}
+                    >
+                      <Snowflake className="h-3 w-3" />
+                      <span>Varian Ice</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={addCustomVariant}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#8A5624]/25 bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#1D140E]"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Lainnya</span>
+                    </button>
+                  </div>
+                </div>
+
+                {variants.length === 0 ? (
+                  <p className="text-[11px] text-[#624D3C]">
+                    Belum ada variasi. Klik <strong>Varian Ice</strong> untuk menambahkan opsi Ice.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
+                    {variants.map((v, idx) => (
+                      <div key={v.id || idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={v.name}
+                          onChange={(e) => updateVariant(idx, { name: e.target.value })}
+                          placeholder="Nama varian (mis. Ice)"
+                          className="flex-1 min-w-0 rounded-xl border border-[#8A5624]/20 bg-white px-2.5 py-1.5 text-xs font-bold"
+                        />
+                        <input
+                          type="number"
+                          value={v.priceDelta}
+                          onChange={(e) =>
+                            updateVariant(idx, { priceDelta: Number(e.target.value) || 0 })
+                          }
+                          placeholder="+/- Rp"
+                          aria-label="Selisih harga varian"
+                          className="w-24 rounded-xl border border-[#8A5624]/20 bg-white px-2.5 py-1.5 font-num text-xs font-bold"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeVariant(idx)}
+                          aria-label="Hapus varian"
+                          className="rounded-full p-1 text-[#937A65] hover:text-[#C81D1D]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 

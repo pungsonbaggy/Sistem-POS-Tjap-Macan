@@ -151,6 +151,22 @@ rules_version = '2';
 //      - proofImageUrl: string | null (optional, valid image ref, <= 400000 chars)
 //      - recordedBy: string | null (optional, 0..120 chars)
 //
+// 10. Collection: dailyOverview
+//     Document ID: {logId}
+//     Access: Public read (for real-time owner Beranda & Overview analytics
+//             without requiring login); Admin-only create, update, delete.
+//     Fields (strictly sanitized — NO proofImageUrl, NO customerName, NO recordedBy PII):
+//       - id: string (required, immutable, 1..100 chars)
+//       - dateKey: string (required, YYYY-MM-DD format, 10 chars)
+//       - createdAt: timestamp | ISO-8601 string (required, immutable)
+//       - total: number (required, 0..1000000000)
+//       - paymentMethod: string (required, 'cash' | 'transfer' | 'qris')
+//       - amountPaid: number (required, 0..1000000000)
+//       - changeAmount: number (required, 0..1000000000)
+//       - itemCount: int (required, 1..1000)
+//       - itemSummary: string | null (optional, 0..500 chars)
+//       - items: list<CartItem> | null (optional, <= 100 items)
+//
 // =============================================================================
 
 service cloud.firestore {
@@ -680,6 +696,37 @@ service cloud.firestore {
         isValidOptionalNullableString(data, 'recordedBy', 0, 120);
     }
 
+    // Public daily overview analytics: strictly excludes PII (no proofImageUrl,
+    // no customerName, no recordedBy).
+    function isValidDailyOverview(data) {
+      return hasRequiredFields([
+          'id', 'dateKey', 'createdAt', 'total', 'paymentMethod',
+          'amountPaid', 'changeAmount', 'itemCount'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'dateKey', 'createdAt', 'total', 'paymentMethod',
+          'amountPaid', 'changeAmount', 'itemCount', 'itemSummary', 'items'
+        ]) &&
+        validStringLength('id', 1, 100) &&
+        data.dateKey is string &&
+        data.dateKey.size() == 10 &&
+        data.dateKey.matches("^\\d{4}-\\d{2}-\\d{2}$") &&
+        isValidTimestamp(data.createdAt) &&
+        data.total is number && data.total >= 0 && data.total <= 1000000000 &&
+        data.paymentMethod is string && data.paymentMethod in ['cash', 'transfer', 'qris'] &&
+        data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 1000000000 &&
+        data.changeAmount is number && data.changeAmount >= 0 && data.changeAmount <= 1000000000 &&
+        data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 1000 &&
+        isValidOptionalNullableString(data, 'itemSummary', 0, 500) &&
+        (!('items' in data) ||
+         data.items == null ||
+         (data.items is list &&
+          data.items.size() <= 100 &&
+          (data.items.size() == 0 ||
+           (isValidCartItem(data.items[0]) &&
+            isValidCartItem(data.items[data.items.size() - 1])))));
+    }
+
     // =========================================================================
     // Collection Rules
     // =========================================================================
@@ -813,6 +860,16 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidDailyLog(request.resource.data);
       allow update: if isAdmin() &&
         isValidDailyLog(request.resource.data) &&
+        areImmutableFieldsUnchanged(['id', 'createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // 10. Public Daily Overview Analytics (Sanitized, No PII): dailyOverview/{logId}
+    match /dailyOverview/{logId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidDailyOverview(request.resource.data);
+      allow update: if isAdmin() &&
+        isValidDailyOverview(request.resource.data) &&
         areImmutableFieldsUnchanged(['id', 'createdAt']);
       allow delete: if isAdmin();
     }

@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
+  BarChart3,
   CheckCircle2,
   ClipboardList,
   Coffee,
   FileSpreadsheet,
+  Home,
+  Landmark,
+  LogIn,
   LogOut,
 } from 'lucide-react';
-import type { Category, DailyLog, MenuItem } from './types';
+import type { Category, DailyLog, DailyOverview, MenuItem } from './types';
 import {
   isAuthorizedAdmin,
   logoutAdmin,
@@ -19,6 +23,8 @@ import {
   subscribeAuth,
   subscribeCatalog,
   subscribeDailyLogs,
+  subscribePublicOverview,
+  syncOverviewBackfill,
 } from './lib/firebase';
 import { getTodayDateKey } from './lib/helpers';
 import tjapMacanLogo from './assets/tjap-macan-logo.jpg';
@@ -26,15 +32,23 @@ import { LoginScreen } from './components/LoginScreen';
 import { LogbookRecorder } from './components/LogbookRecorder';
 import { DailyRecapView } from './components/DailyRecapView';
 import { SimpleMenuManager } from './components/SimpleMenuManager';
+import { HomeView } from './components/HomeView';
+import { OverviewAnalyticsView } from './components/OverviewAnalyticsView';
+import { BankTransferPage } from './components/BankTransferPage';
 
-type Tab = 'record' | 'recap' | 'menu';
+type Tab = 'home' | 'overview' | 'transfer' | 'record' | 'recap' | 'menu';
+
+const PROTECTED_TABS: ReadonlySet<Tab> = new Set(['record', 'recap', 'menu']);
 
 export function App() {
   const [authReady, setAuthReady] = useState(false);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<Tab>('record');
+  const [activeTab, setActiveTab] = useState<Tab>('home');
   const [categories, setCategories] = useState<Category[]>([]);
   const [menus, setMenus] = useState<MenuItem[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [overviewItems, setOverviewItems] = useState<DailyOverview[]>([]);
+  const [overviewLoading, setOverviewLoading] = useState(true);
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -57,42 +71,74 @@ export function App() {
     });
   }, []);
 
+  // Public real-time listeners (Beranda, Overview, and Menu catalog work without login)
   useEffect(() => {
-    if (!adminEmail) return;
     const unsubCat = subscribeCatalog({
       onCategories: setCategories,
-      onMenus: setMenus,
-      onError: (err) => showToast(`Gagal memuat menu: ${err.message}`),
+      onMenus: (m) => {
+        setMenus(m);
+        setCatalogLoading(false);
+      },
+      onError: () => setCatalogLoading(false),
     });
-    const unsubLogs = subscribeDailyLogs(setLogs, (err) =>
-      showToast(`Gagal memuat catatan: ${err.message}`)
+    const unsubOverview = subscribePublicOverview(
+      (items) => {
+        setOverviewItems(items);
+        setOverviewLoading(false);
+      },
+      () => setOverviewLoading(false)
     );
     return () => {
       unsubCat();
-      unsubLogs();
+      unsubOverview();
     };
+  }, []);
+
+  // Admin-only real-time listener for full dailyLogs (including proof photos)
+  useEffect(() => {
+    if (!adminEmail) return;
+    return subscribeDailyLogs(setLogs, (err) =>
+      showToast(`Gagal memuat catatan: ${err.message}`)
+    );
   }, [adminEmail]);
 
-  if (!authReady) {
-    return (
-      <div className="min-h-screen bg-[#FAF2E2] flex items-center justify-center text-sm font-bold text-[#624D3C]">
-        Memuat Catatan Kasir Tjap Macan...
-      </div>
-    );
-  }
+  // Backfill any pre-existing dailyLogs into dailyOverview once when admin is active
+  useEffect(() => {
+    if (!adminEmail || logs.length === 0) return;
+    const existingIds = new Set(overviewItems.map((i) => i.id));
+    void syncOverviewBackfill(logs, existingIds);
+  }, [adminEmail, logs, overviewItems]);
 
-  if (!adminEmail) {
-    return <LoginScreen />;
-  }
+  const todayCount = (adminEmail ? logs : overviewItems).filter(
+    (l) => l.dateKey === getTodayDateKey()
+  ).length;
 
-  const todayCount = logs.filter((l) => l.dateKey === getTodayDateKey()).length;
+  const needsAdminLogin = PROTECTED_TABS.has(activeTab) && !adminEmail;
+
+  const navItems: Array<{ id: Tab; label: string; icon: typeof Home; activeBg: string }> = [
+    { id: 'home', label: 'Beranda', icon: Home, activeBg: 'bg-[#1D140E] text-white' },
+    { id: 'overview', label: 'Overview', icon: BarChart3, activeBg: 'bg-[#D97724] text-white' },
+    { id: 'transfer', label: 'Transfer BCA', icon: Landmark, activeBg: 'bg-[#00529C] text-white' },
+    { id: 'record', label: 'Catat', icon: ClipboardList, activeBg: 'bg-[#C81D1D] text-white' },
+    {
+      id: 'recap',
+      label: `Rekap & Excel (${todayCount})`,
+      icon: FileSpreadsheet,
+      activeBg: 'bg-[#D97724] text-white',
+    },
+    { id: 'menu', label: 'Menu', icon: Coffee, activeBg: 'bg-[#1D140E] text-white' },
+  ];
 
   return (
     <div className="min-h-screen bg-[#FAF2E2] text-[#1D140E]">
       {/* Sleek Top Header */}
       <header className="sticky top-0 z-30 border-b border-[#8A5624]/16 bg-white/95 backdrop-blur-md">
         <div className="mx-auto max-w-6xl flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('home')}
+            className="flex items-center gap-3 text-left"
+          >
             <img
               src={tjapMacanLogo}
               alt="Logo Tjap Macan"
@@ -103,70 +149,89 @@ export function App() {
                 Tjap Macan
               </h1>
               <p className="text-[11px] font-semibold text-[#624D3C]">
-                Catatan Kasir Harian • {adminEmail}
+                {adminEmail ? `Mode Admin • ${adminEmail}` : 'Monitor Owner & Kasir'}
               </p>
             </div>
-          </div>
+          </button>
 
-          <div className="flex items-center gap-2">
-            <nav className="inline-flex rounded-full bg-[#FAF2E2] p-1 border border-[#8A5624]/16">
+          <div className="flex flex-wrap items-center gap-2">
+            <nav className="inline-flex flex-wrap rounded-2xl sm:rounded-full bg-[#FAF2E2] p-1 border border-[#8A5624]/16 gap-0.5">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+                      active ? item.activeBg : 'text-[#624D3C] hover:text-[#1D140E]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {adminEmail ? (
+              <button
+                type="button"
+                onClick={() => void logoutAdmin()}
+                aria-label="Keluar"
+                className="inline-flex items-center gap-1 rounded-full border border-[#8A5624]/22 bg-white px-3 py-2 text-xs font-extrabold text-[#1D140E] hover:bg-[#FAF2E2]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Keluar</span>
+              </button>
+            ) : (
               <button
                 type="button"
                 onClick={() => setActiveTab('record')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
-                  activeTab === 'record'
-                    ? 'bg-[#C81D1D] text-white'
-                    : 'text-[#624D3C] hover:text-[#1D140E]'
-                }`}
+                className="inline-flex items-center gap-1 rounded-full bg-[#C81D1D] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#A61414]"
               >
-                <ClipboardList className="h-3.5 w-3.5" />
-                <span>Catat</span>
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Login Kasir</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('recap')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
-                  activeTab === 'recap'
-                    ? 'bg-[#D97724] text-white'
-                    : 'text-[#624D3C] hover:text-[#1D140E]'
-                }`}
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-                <span>Rekap &amp; Excel ({todayCount})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('menu')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
-                  activeTab === 'menu'
-                    ? 'bg-[#1D140E] text-white'
-                    : 'text-[#624D3C] hover:text-[#1D140E]'
-                }`}
-              >
-                <Coffee className="h-3.5 w-3.5" />
-                <span>Menu</span>
-              </button>
-            </nav>
-
-            <button
-              type="button"
-              onClick={() => void logoutAdmin()}
-              aria-label="Keluar"
-              className="inline-flex items-center gap-1 rounded-full border border-[#8A5624]/22 bg-white px-3 py-2 text-xs font-extrabold text-[#1D140E] hover:bg-[#FAF2E2]"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Keluar</span>
-            </button>
+            )}
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl p-4 sm:p-6">
-        {activeTab === 'record' && (
+        {activeTab === 'home' && (
+          <HomeView
+            loading={overviewLoading}
+            overviewItems={overviewItems}
+            menus={menus}
+            isAdmin={Boolean(adminEmail)}
+            onNavigate={(t) => setActiveTab(t)}
+          />
+        )}
+
+        {activeTab === 'overview' && (
+          <OverviewAnalyticsView loading={overviewLoading} items={overviewItems} />
+        )}
+
+        {activeTab === 'transfer' && <BankTransferPage />}
+
+        {needsAdminLogin && !authReady && (
+          <div className="mx-auto max-w-md rounded-3xl border border-[#8A5624]/16 bg-white p-8 space-y-4">
+            <div className="h-12 w-full rounded-2xl skeleton-shimmer" />
+            <div className="h-10 w-full rounded-xl skeleton-shimmer" />
+            <div className="h-10 w-full rounded-xl skeleton-shimmer" />
+          </div>
+        )}
+
+        {needsAdminLogin && authReady && <LoginScreen />}
+
+        {!needsAdminLogin && activeTab === 'record' && (
           <LogbookRecorder
+            loadingMenus={catalogLoading}
             categories={categories}
             menus={menus}
-            recordedBy={adminEmail}
+            recordedBy={adminEmail ?? 'Admin'}
             onSaveLog={async (entry) => {
               await saveDailyLog(entry);
               showToast('Catatan transaksi tersimpan ke Firebase');
@@ -175,7 +240,7 @@ export function App() {
           />
         )}
 
-        {activeTab === 'recap' && (
+        {!needsAdminLogin && activeTab === 'recap' && (
           <DailyRecapView
             logs={logs}
             onDeleteLog={async (id) => {
@@ -185,7 +250,7 @@ export function App() {
           />
         )}
 
-        {activeTab === 'menu' && (
+        {!needsAdminLogin && activeTab === 'menu' && (
           <SimpleMenuManager
             categories={categories}
             menus={menus}

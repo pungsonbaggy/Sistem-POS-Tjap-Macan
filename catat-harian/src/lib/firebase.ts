@@ -21,7 +21,7 @@ import {
   query,
   orderBy,
 } from 'firebase/firestore';
-import type { Category, DailyLog, MenuItem } from '../types';
+import type { Category, DailyLog, DailyOverview, MenuItem } from '../types';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string,
@@ -123,16 +123,64 @@ export function subscribeDailyLogs(
   );
 }
 
+export function subscribePublicOverview(
+  onItems: (items: DailyOverview[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  return onSnapshot(
+    query(collection(db, 'dailyOverview'), orderBy('createdAt', 'desc')),
+    (snap) => {
+      onItems(snap.docs.map((d) => d.data() as DailyOverview));
+    },
+    (err) => onError?.(err)
+  );
+}
+
+function buildOverviewDoc(entry: DailyLog): Record<string, unknown> {
+  const itemCount = entry.items.reduce((s, i) => s + i.qty, 0);
+  const itemSummary = entry.items
+    .map((i) => `${i.qty}x ${i.name}${i.variantName ? ` (${i.variantName})` : ''}`)
+    .join(', ')
+    .slice(0, 480);
+
+  return stripUndefined({
+    id: entry.id,
+    dateKey: entry.dateKey,
+    createdAt: entry.createdAt,
+    total: entry.total,
+    paymentMethod: entry.paymentMethod,
+    amountPaid: entry.amountPaid,
+    changeAmount: entry.changeAmount,
+    itemCount: Math.max(1, itemCount),
+    itemSummary,
+    items: entry.items.map((item) => stripUndefined({ ...item })),
+  });
+}
+
 export async function saveDailyLog(entry: DailyLog): Promise<void> {
   const payload = stripUndefined({
     ...entry,
     items: entry.items.map((item) => stripUndefined({ ...item })),
   });
-  await setDoc(doc(db, 'dailyLogs', entry.id), payload);
+  await Promise.all([
+    setDoc(doc(db, 'dailyLogs', entry.id), payload),
+    setDoc(doc(db, 'dailyOverview', entry.id), buildOverviewDoc(entry)),
+  ]);
+}
+
+export async function syncOverviewBackfill(logs: DailyLog[], existingIds: Set<string>): Promise<void> {
+  const missing = logs.filter((l) => !existingIds.has(l.id));
+  if (missing.length === 0) return;
+  await Promise.all(
+    missing.map((entry) => setDoc(doc(db, 'dailyOverview', entry.id), buildOverviewDoc(entry)))
+  );
 }
 
 export async function removeDailyLog(logId: string): Promise<void> {
-  await deleteDoc(doc(db, 'dailyLogs', logId));
+  await Promise.all([
+    deleteDoc(doc(db, 'dailyLogs', logId)),
+    deleteDoc(doc(db, 'dailyOverview', logId)),
+  ]);
 }
 
 export async function saveMenu(menu: MenuItem): Promise<void> {

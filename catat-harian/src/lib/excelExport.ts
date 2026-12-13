@@ -19,6 +19,8 @@ export async function exportDailyLogsToExcel(
   });
 
   const totalOmzet = logs.reduce((s, l) => s + l.total, 0);
+  const totalReceived = logs.reduce((s, l) => s + l.amountPaid, 0);
+  const totalChange = logs.reduce((s, l) => s + l.changeAmount, 0);
   const totalTransfer = logs
     .filter((l) => l.paymentMethod === 'transfer' || l.paymentMethod === 'qris')
     .reduce((s, l) => s + l.total, 0);
@@ -51,7 +53,7 @@ export async function exportDailyLogsToExcel(
 
   sheet.mergeCells('A2:J2');
   const subCell = sheet.getCell('A2');
-  subCell.value = `Periode: ${label}   |   Jumlah Transaksi: ${logs.length}   |   TRANSFER: Rp ${totalTransfer.toLocaleString('id-ID')}   |   TUNAI: Rp ${totalCash.toLocaleString('id-ID')}   |   TOTAL: Rp ${totalOmzet.toLocaleString('id-ID')}`;
+  subCell.value = `Periode: ${label}  |  Transaksi: ${logs.length}  |  Total Transfer: Rp ${totalTransfer.toLocaleString('id-ID')}  |  Total Cash: Rp ${totalCash.toLocaleString('id-ID')}  |  Total Diterima: Rp ${totalReceived.toLocaleString('id-ID')}  |  Total Kembalian: Rp ${totalChange.toLocaleString('id-ID')}  |  Total Tagihan: Rp ${totalOmzet.toLocaleString('id-ID')}`;
   subCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1D140E' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF2E2' } };
   subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -175,8 +177,8 @@ export async function exportDailyLogsToExcel(
     'TOTAL KESELURUHAN',
     `${logs.length} trx`,
     totalOmzet,
-    logs.reduce((s, l) => s + l.amountPaid, 0),
-    logs.reduce((s, l) => s + l.changeAmount, 0),
+    totalReceived,
+    totalChange,
     '',
     '',
   ];
@@ -194,6 +196,41 @@ export async function exportDailyLogsToExcel(
     } else if (colNumber === 5) {
       cell.alignment = { vertical: 'middle', horizontal: 'center' };
     }
+  });
+
+  // Detailed Financial Breakdown Block below the table
+  const summaryStart = totalRowNum + 2;
+  const summaryRows: Array<[string, number, string]> = [
+    ['Total Uang Transfer', totalTransfer, 'FFB55B10'],
+    ['Total Uang Cash (Tunai)', totalCash, 'FF146C43'],
+    ['Total Uang Kembalian', totalChange, 'FFC81D1D'],
+    ['Total Uang Keseluruhan yang Diterima', totalReceived, 'FF1D140E'],
+  ];
+
+  summaryRows.forEach(([title, amount, colorArgb], idx) => {
+    const r = sheet.getRow(summaryStart + idx);
+    sheet.mergeCells(`D${summaryStart + idx}:E${summaryStart + idx}`);
+    r.getCell(4).value = title;
+    r.getCell(4).font = { name: 'Calibri', size: 11, bold: true, color: { argb: colorArgb } };
+    r.getCell(4).alignment = { vertical: 'middle', horizontal: 'left' };
+    r.getCell(4).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF2E2' } };
+    r.getCell(5).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF2E2' } };
+
+    r.getCell(6).value = amount;
+    r.getCell(6).numFmt = '"Rp "#,##0';
+    r.getCell(6).font = { name: 'Calibri', size: 11, bold: true, color: { argb: colorArgb } };
+    r.getCell(6).alignment = { vertical: 'middle', horizontal: 'right' };
+    r.getCell(6).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF2E2' } };
+
+    [4, 5, 6].forEach((c) => {
+      r.getCell(c).border = {
+        top: { style: 'thin', color: { argb: 'FFD97724' } },
+        bottom: { style: 'thin', color: { argb: 'FFD97724' } },
+        left: { style: 'thin', color: { argb: 'FFD97724' } },
+        right: { style: 'thin', color: { argb: 'FFD97724' } },
+      };
+    });
+    r.height = 24;
   });
 
   const buffer = await workbook.xlsx.writeBuffer();

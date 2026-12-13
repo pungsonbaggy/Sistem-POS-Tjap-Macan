@@ -53,3 +53,16 @@ export interface DailyLog {
   proofImageUrl?: string;
   recordedBy?: string;
 }
+
+export interface DailyOverview {
+  id: string;
+  dateKey: string;
+  createdAt: string;
+  total: number;
+  paymentMethod: PaymentMethod;
+  amountPaid: number;
+  changeAmount: number;
+  itemCount: number;
+  itemSummary?: string;
+  items?: LogCartItem[];
+}

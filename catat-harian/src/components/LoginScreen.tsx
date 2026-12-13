@@ -36,8 +36,8 @@ export function LoginScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF2E2] flex items-center justify-center p-4">
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#8A5624]/20 bg-white shadow-xl">
+    <div className="flex items-center justify-center py-8 px-4">
+      <div className="card-hover w-full max-w-md overflow-hidden rounded-3xl border border-[#8A5624]/20 bg-white shadow-xl">
         <div className="bg-[#1D140E] px-6 py-5 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img

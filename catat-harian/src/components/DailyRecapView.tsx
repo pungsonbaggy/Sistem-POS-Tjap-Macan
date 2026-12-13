@@ -137,25 +137,25 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
 
       {/* 4 Summary Cards */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#8A5624]/16 bg-white p-4">
+        <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-4">
           <p className="text-[11px] font-bold uppercase text-[#624D3C]">Total Pemasukan</p>
           <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#1D140E]">
             {formatIDR(summary.total)}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#D97724]/25 bg-white p-4">
+        <div className="card-hover rounded-2xl border border-[#D97724]/25 bg-white p-4">
           <p className="text-[11px] font-bold uppercase text-[#B55B10]">Total Transfer</p>
           <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#D97724]">
             {formatIDR(summary.transfer)}
           </p>
         </div>
-        <div className="rounded-2xl border border-emerald-200 bg-white p-4">
+        <div className="card-hover rounded-2xl border border-emerald-200 bg-white p-4">
           <p className="text-[11px] font-bold uppercase text-emerald-700">Total Tunai</p>
           <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-emerald-700">
             {formatIDR(summary.cash)}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#8A5624]/16 bg-white p-4">
+        <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-4">
           <p className="text-[11px] font-bold uppercase text-[#624D3C]">Jumlah Transaksi</p>
           <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#1D140E]">
             {summary.count}

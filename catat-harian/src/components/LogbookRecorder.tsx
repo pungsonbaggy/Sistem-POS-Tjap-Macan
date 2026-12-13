@@ -16,6 +16,7 @@ import type { Category, DailyLog, LogCartItem, MenuItem, PaymentMethod } from '.
 import { compressImageFile, formatIDR, getTodayDateKey } from '../lib/helpers';
 
 interface LogbookRecorderProps {
+  loadingMenus?: boolean;
   categories: Category[];
   menus: MenuItem[];
   recordedBy: string;
@@ -24,6 +25,7 @@ interface LogbookRecorderProps {
 }
 
 export function LogbookRecorder({
+  loadingMenus = false,
   categories,
   menus,
   recordedBy,
@@ -221,7 +223,20 @@ export function LogbookRecorder({
         </div>
 
         {/* Menu Cards */}
-        {filteredMenus.length === 0 ? (
+        {loadingMenus ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5].map((idx) => (
+              <div
+                key={idx}
+                className="h-28 rounded-2xl border border-[#8A5624]/14 bg-white p-3.5 space-y-3"
+              >
+                <div className="h-4 w-3/4 rounded-full skeleton-shimmer" />
+                <div className="h-3 w-1/2 rounded-full skeleton-shimmer" />
+                <div className="h-5 w-20 rounded-lg skeleton-shimmer" />
+              </div>
+            ))}
+          </div>
+        ) : filteredMenus.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#8A5624]/25 bg-white p-10 text-center space-y-2">
             <Coffee className="mx-auto h-9 w-9 text-[#D97724]/60" />
             <p className="text-sm font-extrabold text-[#1D140E]">Belum ada menu cocok</p>
@@ -241,9 +256,9 @@ export function LogbookRecorder({
                 type="button"
                 disabled={!menu.available}
                 onClick={() => handleMenuTap(menu)}
-                className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left transition ${
+                className={`card-hover flex flex-col justify-between rounded-2xl border p-3.5 text-left transition ${
                   menu.available
-                    ? 'border-[#8A5624]/16 bg-white shadow-2xs hover:border-[#D97724] hover:shadow-md active:scale-[0.98]'
+                    ? 'border-[#8A5624]/16 bg-white shadow-2xs hover:border-[#D97724] active:scale-[0.98]'
                     : 'border-stone-200 bg-stone-50 opacity-55 cursor-not-allowed'
                 }`}
               >
