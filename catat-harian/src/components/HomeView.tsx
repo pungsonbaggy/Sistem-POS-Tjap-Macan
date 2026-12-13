@@ -32,53 +32,53 @@ export function HomeView({
   return (
     <div className="space-y-6 pb-10">
       {/* Interactive Hero with Three.js Tjap Macan Emblem */}
-      <section className="leopard-accent relative overflow-hidden rounded-3xl border border-[#D97724]/30 p-6 sm:p-8 text-white shadow-xl">
-        <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12">
-          <div className="md:col-span-8 space-y-4">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#ECA036]/40 bg-white/10 px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#ECA036]">
+      <section className="leopard-accent relative overflow-hidden rounded-3xl border border-[#D97724]/30 p-4 sm:p-7 text-white shadow-xl">
+        <div className="grid grid-cols-1 items-center gap-4 sm:gap-6 md:grid-cols-12">
+          <div className="md:col-span-8 space-y-3 sm:space-y-4">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ECA036]/40 bg-white/10 px-3 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#ECA036]">
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>Real-Time Owner Monitor • Tjap Macan</span>
             </span>
 
-            <h2 className="font-heritage text-3xl sm:text-4xl font-bold leading-tight text-[#FAF2E2]">
+            <h2 className="font-heritage text-2xl sm:text-4xl font-bold leading-tight text-[#FAF2E2]">
               Pantau Penjualan &amp; Rekening Tjap Macan Secara Real-Time.
             </h2>
 
-            <div className="flex flex-wrap gap-3 pt-1">
+            <div className="flex flex-wrap gap-2 sm:gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => onNavigate('overview')}
-                className="inline-flex items-center gap-2 rounded-full bg-[#D97724] px-5 py-2.5 text-xs font-extrabold text-white shadow-md transition hover:bg-[#B55B10]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#D97724] px-4 py-2 text-[11px] sm:text-xs font-extrabold text-white shadow-md transition hover:bg-[#B55B10]"
               >
-                <BarChart3 className="h-4 w-4" />
-                <span>Buka Overview Analitikal</span>
+                <BarChart3 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <span>Overview</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigate('transfer')}
-                className="inline-flex items-center gap-2 rounded-full border border-[#ECA036]/50 bg-white/10 px-5 py-2.5 text-xs font-extrabold text-[#FAF2E2] transition hover:bg-white/20"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#ECA036]/50 bg-white/10 px-4 py-2 text-[11px] sm:text-xs font-extrabold text-[#FAF2E2] transition hover:bg-white/20"
               >
-                <Landmark className="h-4 w-4 text-[#ECA036]" />
-                <span>Info Transfer BCA</span>
+                <Landmark className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#ECA036]" />
+                <span>Transfer BCA</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigate('record')}
-                className="inline-flex items-center gap-2 rounded-full bg-[#C81D1D] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#A61414]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#C81D1D] px-4 py-2 text-[11px] sm:text-xs font-extrabold text-white transition hover:bg-[#A61414]"
               >
-                <ClipboardList className="h-4 w-4" />
-                <span>{isAdmin ? 'Mulai Catat Pesanan' : 'Masuk Mode Kasir'}</span>
+                <ClipboardList className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <span>{isAdmin ? 'Catat Pesanan' : 'Mode Kasir'}</span>
               </button>
             </div>
           </div>
 
           <div className="md:col-span-4 flex flex-col items-center justify-center">
-            <ThreeMacanBadge size={210} />
-            <p className="mt-1 text-[11px] font-semibold text-[#ECA036]/85">
-              Arahkan kursor pada emblem 3D Tjap Macan
+            <ThreeMacanBadge size={170} />
+            <p className="mt-1 text-[10px] sm:text-[11px] font-semibold text-[#ECA036]/85">
+              Emblem 3D Interaktif Tjap Macan
             </p>
           </div>
         </div>
@@ -110,39 +110,39 @@ export function HomeView({
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-            <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-4">
-              <p className="text-[11px] font-bold uppercase text-[#624D3C]">Omzet Hari Ini</p>
-              <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#1D140E]">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+            <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-3 sm:p-4">
+              <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#624D3C]">Omzet Hari Ini</p>
+              <p className="mt-1 font-num text-base sm:text-2xl font-extrabold text-[#1D140E]">
                 {formatIDR(todayTotal)}
               </p>
-              <p className="mt-1 text-[11px] font-semibold text-[#624D3C]">
+              <p className="mt-0.5 text-[10px] sm:text-[11px] font-semibold text-[#624D3C]">
                 {todayItems.length} transaksi tercatat
               </p>
             </div>
 
-            <div className="card-hover rounded-2xl border border-[#D97724]/25 bg-white p-4">
-              <p className="text-[11px] font-bold uppercase text-[#B55B10]">Transfer Hari Ini</p>
-              <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#D97724]">
+            <div className="card-hover rounded-2xl border border-[#D97724]/25 bg-white p-3 sm:p-4">
+              <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#B55B10]">Transfer Hari Ini</p>
+              <p className="mt-1 font-num text-base sm:text-2xl font-extrabold text-[#D97724]">
                 {formatIDR(todayTransfer)}
               </p>
-              <p className="mt-1 text-[11px] font-semibold text-[#624D3C]">Rekening BCA</p>
+              <p className="mt-0.5 text-[10px] sm:text-[11px] font-semibold text-[#624D3C]">Rekening BCA</p>
             </div>
 
-            <div className="card-hover rounded-2xl border border-emerald-200 bg-white p-4">
-              <p className="text-[11px] font-bold uppercase text-emerald-700">Cash Hari Ini</p>
-              <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-emerald-700">
+            <div className="card-hover rounded-2xl border border-emerald-200 bg-white p-3 sm:p-4">
+              <p className="text-[10px] sm:text-[11px] font-bold uppercase text-emerald-700">Cash Hari Ini</p>
+              <p className="mt-1 font-num text-base sm:text-2xl font-extrabold text-emerald-700">
                 {formatIDR(todayCash)}
               </p>
-              <p className="mt-1 text-[11px] font-semibold text-[#624D3C]">Pembayaran tunai</p>
+              <p className="mt-0.5 text-[10px] sm:text-[11px] font-semibold text-[#624D3C]">Pembayaran tunai</p>
             </div>
 
-            <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-4">
-              <p className="text-[11px] font-bold uppercase text-[#624D3C]">Menu Aktif</p>
-              <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#1D140E]">
+            <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-3 sm:p-4">
+              <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#624D3C]">Menu Aktif</p>
+              <p className="mt-1 font-num text-base sm:text-2xl font-extrabold text-[#1D140E]">
                 {menus.filter((m) => m.available).length}
               </p>
-              <p className="mt-1 text-[11px] font-semibold text-[#624D3C]">
+              <p className="mt-0.5 text-[10px] sm:text-[11px] font-semibold text-[#624D3C]">
                 dari {menus.length} total menu
               </p>
             </div>

@@ -1,14 +1,16 @@
 import ExcelJS from 'exceljs';
-import type { DailyLog } from '../types';
+import type { DailyLog, MenuItem } from '../types';
 import { formatDateTimeID } from './helpers';
 
 /**
  * Generates a real Microsoft Excel (.xlsx) report with embedded payment proof
- * photos directly inside the "Bukti Pembayaran" column alongside TRANSFER/TUNAI status.
+ * photos directly inside the "Bukti Pembayaran" column alongside TRANSFER/TUNAI status,
+ * plus a second sheet for Best Seller & New Release menu reports.
  */
 export async function exportDailyLogsToExcel(
   logs: DailyLog[],
-  label: string
+  label: string,
+  menus: MenuItem[] = []
 ): Promise<void> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Tjap Macan Catatan Kasir';
@@ -231,6 +233,82 @@ export async function exportDailyLogsToExcel(
       };
     });
     r.height = 24;
+  });
+
+  // Second Worksheet: Menu Best Seller & Rilis Baru
+  const menuSheet = workbook.addWorksheet('Best Seller & Menu Baru');
+  menuSheet.columns = [
+    { key: 'kategori', width: 20 },
+    { key: 'nama', width: 28 },
+    { key: 'harga', width: 16 },
+    { key: 'terjual', width: 14 },
+    { key: 'omzet', width: 18 },
+    { key: 'tglRilis', width: 22 },
+  ];
+
+  menuSheet.mergeCells('A1:F1');
+  const mTitle = menuSheet.getCell('A1');
+  mTitle.value = `LAPORAN MENU BEST SELLER & RILIS BARU — TJAP MACAN (${label})`;
+  mTitle.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+  mTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D140E' } };
+  mTitle.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  menuSheet.getRow(1).height = 28;
+
+  const mHeader = menuSheet.getRow(3);
+  mHeader.values = ['Label', 'Nama Menu', 'Harga', 'Qty Terjual', 'Omzet Menu', 'Tanggal Ditambahkan'];
+  mHeader.height = 24;
+  mHeader.eachCell((c) => {
+    c.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD97724' } };
+    c.alignment = { vertical: 'middle', horizontal: 'center' };
+  });
+
+  const salesByMenu = new Map<string, { name: string; qty: number; rev: number }>();
+  for (const log of logs) {
+    for (const item of log.items) {
+      const prev = salesByMenu.get(item.menuId) ?? { name: item.name, qty: 0, rev: 0 };
+      prev.qty += item.qty;
+      prev.rev += item.unitPrice * item.qty;
+      salesByMenu.set(item.menuId, prev);
+    }
+  }
+
+  let mRowIdx = 4;
+  const bestSellers = menus.filter((m) => m.isBestSeller || (salesByMenu.get(m.id)?.qty ?? 0) > 0);
+  bestSellers
+    .sort((a, b) => (salesByMenu.get(b.id)?.qty ?? 0) - (salesByMenu.get(a.id)?.qty ?? 0))
+    .forEach((m) => {
+      const s = salesByMenu.get(m.id);
+      const r = menuSheet.getRow(mRowIdx++);
+      r.values = [
+        m.isBestSeller ? 'BEST SELLER' : 'TERLARIS',
+        m.name,
+        m.price,
+        s?.qty ?? 0,
+        s?.rev ?? 0,
+        formatDateTimeID(m.createdAt),
+      ];
+      r.getCell(3).numFmt = '"Rp "#,##0';
+      r.getCell(5).numFmt = '"Rp "#,##0';
+    });
+
+  const newReleases = [...menus]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .filter((m, idx) => m.isNewMenu || idx < 5);
+
+  newReleases.forEach((m) => {
+    const s = salesByMenu.get(m.id);
+    const r = menuSheet.getRow(mRowIdx++);
+    r.values = [
+      m.isNewMenu ? 'MENU BARU' : 'RILIS TERBARU',
+      m.name,
+      m.price,
+      s?.qty ?? 0,
+      s?.rev ?? 0,
+      formatDateTimeID(m.createdAt),
+    ];
+    r.getCell(3).numFmt = '"Rp "#,##0';
+    r.getCell(5).numFmt = '"Rp "#,##0';
   });
 
   const buffer = await workbook.xlsx.writeBuffer();

@@ -1,23 +1,28 @@
 import { useMemo, useState } from 'react';
 import {
-  ArrowLeftRight,
   Banknote,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Image as ImageIcon,
+  ArrowLeftRight,
   Trash2,
   X,
 } from 'lucide-react';
-import type { DailyLog, PaymentMethod } from '../types';
+import type { DailyLog, MenuItem, PaymentMethod } from '../types';
 import { formatDateTimeID, formatIDR, formatTimeOnlyID, getTodayDateKey } from '../lib/helpers';
 import { exportDailyLogsToExcel } from '../lib/excelExport';
 
+const PAGE_SIZE = 5;
+
 interface DailyRecapViewProps {
   logs: DailyLog[];
+  menus: MenuItem[];
   onDeleteLog: (logId: string) => Promise<void>;
 }
 
-export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
+export function DailyRecapView({ logs, menus, onDeleteLog }: DailyRecapViewProps) {
   const todayKey = getTodayDateKey();
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
   const [showAllDates, setShowAllDates] = useState(false);
@@ -27,19 +32,29 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
   const [zoomProof, setZoomProof] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
-    return logs.filter((l) => {
-      if (!showAllDates && l.dateKey !== selectedDate) return false;
-      if (methodFilter !== 'all') {
-        if (methodFilter === 'transfer') {
-          return l.paymentMethod === 'transfer' || l.paymentMethod === 'qris';
+    return logs
+      .filter((l) => {
+        if (!showAllDates && l.dateKey !== selectedDate) return false;
+        if (methodFilter !== 'all') {
+          if (methodFilter === 'transfer') {
+            return l.paymentMethod === 'transfer' || l.paymentMethod === 'qris';
+          }
+          return l.paymentMethod === methodFilter;
         }
-        return l.paymentMethod === methodFilter;
-      }
-      return true;
-    });
+        return true;
+      })
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [logs, selectedDate, showAllDates, methodFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedLogs = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, currentPage]);
 
   const summary = useMemo(() => {
     const total = filtered.reduce((s, l) => s + l.total, 0);
@@ -60,7 +75,7 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
     setExportError(null);
     try {
       const label = showAllDates ? 'Semua-Tanggal' : selectedDate;
-      await exportDailyLogsToExcel(filtered, label);
+      await exportDailyLogsToExcel(filtered, label, menus);
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Gagal membuat file Excel.');
     } finally {
@@ -78,6 +93,7 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
             onClick={() => {
               setShowAllDates(false);
               setSelectedDate(todayKey);
+              setPage(1);
             }}
             className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
               !showAllDates && selectedDate === todayKey
@@ -96,6 +112,7 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
               onChange={(e) => {
                 setSelectedDate(e.target.value);
                 setShowAllDates(false);
+                setPage(1);
               }}
               className="bg-transparent text-xs font-bold focus:outline-none"
             />
@@ -103,7 +120,10 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
 
           <button
             type="button"
-            onClick={() => setShowAllDates(true)}
+            onClick={() => {
+              setShowAllDates(true);
+              setPage(1);
+            }}
             className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
               showAllDates ? 'bg-[#1D140E] text-white' : 'bg-[#FAF2E2] text-[#624D3C]'
             }`}
@@ -113,7 +133,10 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
 
           <select
             value={methodFilter}
-            onChange={(e) => setMethodFilter(e.target.value as 'all' | PaymentMethod)}
+            onChange={(e) => {
+              setMethodFilter(e.target.value as 'all' | PaymentMethod);
+              setPage(1);
+            }}
             aria-label="Filter metode pembayaran"
             className="rounded-full border border-[#8A5624]/20 bg-white px-3 py-1.5 text-xs font-extrabold text-[#1D140E]"
           >
@@ -144,51 +167,52 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
       )}
 
       {/* 5 Summary Cards */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
-        <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-[#624D3C]">Total Tagihan</p>
-          <p className="mt-1 font-num text-lg sm:text-xl font-extrabold text-[#1D140E]">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-5">
+        <div className="card-hover rounded-2xl border border-[#8A5624]/16 bg-white p-3 sm:p-4">
+          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#624D3C]">Total Tagihan</p>
+          <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-[#1D140E]">
             {formatIDR(summary.total)}
           </p>
-          <p className="mt-0.5 text-[11px] font-semibold text-[#624D3C]">
+          <p className="mt-0.5 text-[10px] sm:text-[11px] font-semibold text-[#624D3C]">
             {summary.count} transaksi
           </p>
         </div>
-        <div className="card-hover rounded-2xl border border-[#D97724]/25 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-[#B55B10]">Total Uang Transfer</p>
-          <p className="mt-1 font-num text-lg sm:text-xl font-extrabold text-[#D97724]">
+        <div className="card-hover rounded-2xl border border-[#D97724]/25 bg-white p-3 sm:p-4">
+          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#B55B10]">Total Transfer</p>
+          <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-[#D97724]">
             {formatIDR(summary.transfer)}
           </p>
         </div>
-        <div className="card-hover rounded-2xl border border-emerald-200 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-emerald-700">Total Uang Cash</p>
-          <p className="mt-1 font-num text-lg sm:text-xl font-extrabold text-emerald-700">
+        <div className="card-hover rounded-2xl border border-emerald-200 bg-white p-3 sm:p-4">
+          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-emerald-700">Total Cash</p>
+          <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-emerald-700">
             {formatIDR(summary.cash)}
           </p>
         </div>
-        <div className="card-hover rounded-2xl border border-red-200 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-[#C81D1D]">Total Kembalian</p>
-          <p className="mt-1 font-num text-lg sm:text-xl font-extrabold text-[#C81D1D]">
+        <div className="card-hover rounded-2xl border border-red-200 bg-white p-3 sm:p-4">
+          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#C81D1D]">Total Kembalian</p>
+          <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-[#C81D1D]">
             {formatIDR(summary.change)}
           </p>
         </div>
-        <div className="card-hover col-span-2 lg:col-span-1 rounded-2xl border border-[#1D140E]/20 bg-[#1D140E] p-4 text-white">
-          <p className="text-[11px] font-bold uppercase text-[#ECA036]">Total Uang Diterima</p>
-          <p className="mt-1 font-num text-lg sm:text-xl font-extrabold text-white">
+        <div className="card-hover col-span-2 lg:col-span-1 rounded-2xl border border-[#1D140E]/20 bg-[#1D140E] p-3 sm:p-4 text-white">
+          <p className="text-[10px] sm:text-[11px] font-bold uppercase text-[#ECA036]">Total Diterima</p>
+          <p className="mt-1 font-num text-base sm:text-xl font-extrabold text-white">
             {formatIDR(summary.received)}
           </p>
         </div>
       </div>
 
-      {/* Recorded Transactions List */}
+      {/* Recorded Transactions List (Max 5 per page, newest first) */}
       <div className="rounded-3xl border border-[#8A5624]/16 bg-white overflow-hidden shadow-2xs">
         {filtered.length === 0 ? (
-          <div className="p-12 text-center text-sm font-bold text-[#624D3C]">
+          <div className="p-10 text-center text-xs sm:text-sm font-bold text-[#624D3C]">
             Belum ada catatan transaksi untuk periode ini.
           </div>
         ) : (
-          <div className="divide-y divide-[#8A5624]/10">
-            {filtered.map((log) => (
+          <>
+            <div className="divide-y divide-[#8A5624]/10">
+              {pagedLogs.map((log) => (
               <div
                 key={log.id}
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 hover:bg-[#FAF2E2]/45 transition"
@@ -302,6 +326,35 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
               </div>
             ))}
           </div>
+
+          {filtered.length > PAGE_SIZE && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#8A5624]/12 bg-[#FAF2E2]/45 px-4 py-3">
+              <span className="text-[11px] font-bold text-[#624D3C]">
+                Halaman {currentPage} dari {totalPages} ({filtered.length} transaksi)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#8A5624]/22 bg-white px-3 py-1.5 text-xs font-extrabold text-[#1D140E] disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>Previous</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#1D140E] px-3 py-1.5 text-xs font-extrabold text-white disabled:opacity-40"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
         )}
       </div>
 

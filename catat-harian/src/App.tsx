@@ -143,75 +143,77 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#FAF2E2] text-[#1D140E]">
-      {/* Sleek Top Header */}
+      {/* Sleek Top Header (Compact on iOS & Android) */}
       <header className="sticky top-0 z-30 border-b border-[#8A5624]/16 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto max-w-6xl flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <button
-            type="button"
-            onClick={() => setActiveTab('home')}
-            className="flex items-center gap-3 text-left"
-          >
-            <img
-              src={tjapMacanLogo}
-              alt="Logo Tjap Macan"
-              className="h-10 w-10 rounded-xl object-cover border border-[#D97724]/35"
-            />
-            <div>
-              <h1 className="font-heritage text-lg font-bold leading-tight text-[#1D140E]">
-                Tjap Macan
-              </h1>
-              <p className="text-[11px] font-semibold text-[#624D3C]">
-                {adminEmail ? `Mode Admin • ${adminEmail}` : 'Monitor Owner & Kasir'}
-              </p>
+        <div className="mx-auto max-w-6xl px-3 sm:px-4 py-2 sm:py-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="flex items-center gap-2.5 text-left min-w-0"
+            >
+              <img
+                src={tjapMacanLogo}
+                alt="Logo Tjap Macan"
+                className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl object-cover border border-[#D97724]/35 shrink-0"
+              />
+              <div className="min-w-0">
+                <h1 className="font-heritage text-base sm:text-lg font-bold leading-tight text-[#1D140E] truncate">
+                  Tjap Macan
+                </h1>
+                <p className="text-[10px] sm:text-[11px] font-semibold text-[#624D3C] truncate">
+                  {adminEmail ? `Admin • ${adminEmail}` : 'Monitor Owner & Kasir'}
+                </p>
+              </div>
+            </button>
+
+            <div className="shrink-0">
+              {adminEmail ? (
+                <button
+                  type="button"
+                  onClick={() => void logoutAdmin()}
+                  aria-label="Keluar"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#8A5624]/22 bg-white px-3 py-1.5 text-[11px] sm:text-xs font-extrabold text-[#1D140E] hover:bg-[#FAF2E2]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Keluar</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('record')}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#C81D1D] px-3 py-1.5 text-[11px] sm:text-xs font-extrabold text-white hover:bg-[#A61414]"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Login Kasir</span>
+                </button>
+              )}
             </div>
-          </button>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <nav className="inline-flex flex-wrap rounded-2xl sm:rounded-full bg-[#FAF2E2] p-1 border border-[#8A5624]/16 gap-0.5">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab(item.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
-                      active ? item.activeBg : 'text-[#624D3C] hover:text-[#1D140E]'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            {adminEmail ? (
-              <button
-                type="button"
-                onClick={() => void logoutAdmin()}
-                aria-label="Keluar"
-                className="inline-flex items-center gap-1 rounded-full border border-[#8A5624]/22 bg-white px-3 py-2 text-xs font-extrabold text-[#1D140E] hover:bg-[#FAF2E2]"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Keluar</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setActiveTab('record')}
-                className="inline-flex items-center gap-1 rounded-full bg-[#C81D1D] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#A61414]"
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>Login Kasir</span>
-              </button>
-            )}
           </div>
+
+          <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full bg-[#FAF2E2] p-1 border border-[#8A5624]/16">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-extrabold transition ${
+                    active ? item.activeBg : 'text-[#624D3C] hover:text-[#1D140E]'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl p-4 sm:p-6">
+      <main className="mx-auto max-w-6xl p-3 sm:p-6">
         {activeTab === 'home' && (
           <HomeView
             loading={overviewLoading}
@@ -223,7 +225,11 @@ export function App() {
         )}
 
         {activeTab === 'overview' && (
-          <OverviewAnalyticsView loading={overviewLoading} items={overviewItems} />
+          <OverviewAnalyticsView
+            loading={overviewLoading}
+            items={overviewItems}
+            menus={menus}
+          />
         )}
 
         {activeTab === 'transfer' && <BankTransferPage />}
@@ -261,6 +267,7 @@ export function App() {
             )}
             <DailyRecapView
               logs={logs}
+              menus={menus}
               onDeleteLog={async (id) => {
                 await removeDailyLog(id);
                 showToast('Catatan dihapus');

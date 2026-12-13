@@ -27,6 +27,8 @@ export function SimpleMenuManager({
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
   const [variants, setVariants] = useState<MenuVariant[]>([]);
+  const [isBestSeller, setIsBestSeller] = useState(false);
+  const [isNewMenu, setIsNewMenu] = useState(true);
   const [newCatName, setNewCatName] = useState('');
   const [catOpen, setCatOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -40,6 +42,8 @@ export function SimpleMenuManager({
     setPrice('');
     setDescription('');
     setVariants([{ id: 'var-ice', name: 'Ice', priceDelta: 0 }]);
+    setIsBestSeller(false);
+    setIsNewMenu(true);
     setModalOpen(true);
   };
 
@@ -50,6 +54,8 @@ export function SimpleMenuManager({
     setPrice(String(m.price));
     setDescription(m.description);
     setVariants(m.variants ? m.variants.map((v) => ({ ...v })) : []);
+    setIsBestSeller(Boolean(m.isBestSeller));
+    setIsNewMenu(Boolean(m.isNewMenu));
     setModalOpen(true);
   };
 
@@ -100,6 +106,8 @@ export function SimpleMenuManager({
         description: description.trim(),
         imageUrl: editing?.imageUrl,
         available: editing?.available ?? true,
+        isBestSeller,
+        isNewMenu,
         variants: cleanedVariants,
         createdAt: editing?.createdAt ?? new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -191,7 +199,19 @@ export function SimpleMenuManager({
             className="card-hover flex items-center justify-between gap-3 rounded-2xl border border-[#8A5624]/16 bg-white p-4"
           >
             <div className="min-w-0">
-              <p className="text-sm font-extrabold text-[#1D140E] truncate">{m.name}</p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="text-sm font-extrabold text-[#1D140E] truncate">{m.name}</p>
+                {m.isBestSeller && (
+                  <span className="rounded-full bg-[#D97724]/15 px-2 py-0.5 text-[9px] font-extrabold text-[#B55B10]">
+                    Best Seller
+                  </span>
+                )}
+                {m.isNewMenu && (
+                  <span className="rounded-full bg-[#C81D1D]/12 px-2 py-0.5 text-[9px] font-extrabold text-[#C81D1D]">
+                    Baru
+                  </span>
+                )}
+              </div>
               <p className="font-num text-xs font-bold text-[#C81D1D]">{formatIDR(m.price)}</p>
               {m.variants && m.variants.length > 0 && (
                 <p className="mt-0.5 text-[11px] font-semibold text-[#624D3C] truncate">
@@ -304,6 +324,31 @@ export function SimpleMenuManager({
                   onChange={(e) => setDescription(e.target.value)}
                   className="w-full rounded-xl border border-[#8A5624]/22 bg-[#FAF2E2]/40 px-3.5 py-2 text-xs"
                 />
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsBestSeller((v) => !v)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+                    isBestSeller
+                      ? 'bg-[#D97724] text-white'
+                      : 'border border-[#8A5624]/22 bg-white text-[#624D3C]'
+                  }`}
+                >
+                  {isBestSeller ? 'Best Seller: Aktif' : 'Tandai Best Seller'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsNewMenu((v) => !v)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+                    isNewMenu
+                      ? 'bg-[#C81D1D] text-white'
+                      : 'border border-[#8A5624]/22 bg-white text-[#624D3C]'
+                  }`}
+                >
+                  {isNewMenu ? 'Menu Baru / Release: Aktif' : 'Tandai Menu Baru'}
+                </button>
               </div>
 
               {/* Variants Editor (default preset: Ice) */}

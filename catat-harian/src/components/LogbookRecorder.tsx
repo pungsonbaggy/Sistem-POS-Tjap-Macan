@@ -249,14 +249,14 @@ export function LogbookRecorder({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {filteredMenus.map((menu) => (
               <button
                 key={menu.id}
                 type="button"
                 disabled={!menu.available}
                 onClick={() => handleMenuTap(menu)}
-                className={`card-hover flex flex-col justify-between rounded-2xl border p-3.5 text-left transition ${
+                className={`card-hover flex flex-col justify-between rounded-2xl border p-3 text-left transition ${
                   menu.available
                     ? 'border-[#8A5624]/16 bg-white shadow-2xs hover:border-[#D97724] active:scale-[0.98]'
                     : 'border-stone-200 bg-stone-50 opacity-55 cursor-not-allowed'
@@ -288,7 +288,7 @@ export function LogbookRecorder({
 
       {/* Right: Cashier Recording Form */}
       <div className="lg:col-span-5">
-        <div className="sticky top-20 rounded-3xl border border-[#8A5624]/20 bg-white shadow-md overflow-hidden">
+        <div className="sticky top-24 rounded-3xl border border-[#8A5624]/20 bg-white shadow-md overflow-hidden">
           <div className="bg-[#1D140E] px-5 py-3.5 text-white flex items-center justify-between">
             <h2 className="text-sm font-extrabold">Catat Pesanan Customer</h2>
             {cart.length > 0 && (

@@ -15,6 +15,7 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
   }
 
   .font-heritage {
@@ -63,4 +64,13 @@
     radial-gradient(circle at 46% 68%, rgba(217, 119, 36, 0.24) 0 7px, transparent 8px),
     radial-gradient(circle at 86% 78%, rgba(200, 29, 29, 0.22) 0 6px, transparent 7px);
   background-size: 92px 92px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

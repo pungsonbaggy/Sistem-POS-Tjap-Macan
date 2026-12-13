@@ -46,16 +46,16 @@ export function BankTransferPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-10">
       {/* Interactive BCA Transfer Showcase with Three.js Tjap Macan Logo */}
-      <section className="leopard-accent relative overflow-hidden rounded-3xl border border-[#D97724]/35 p-6 sm:p-8 text-white shadow-2xl">
-        <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12">
+      <section className="leopard-accent relative overflow-hidden rounded-3xl border border-[#D97724]/35 p-4 sm:p-8 text-white shadow-2xl">
+        <div className="grid grid-cols-1 items-center gap-4 sm:gap-6 md:grid-cols-12">
           <div className="md:col-span-5 flex flex-col items-center justify-center">
-            <ThreeMacanBadge size={220} />
+            <ThreeMacanBadge size={180} />
             <span className="mt-1 rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#ECA036]">
               Official Tjap Macan 3D Emblem
             </span>
           </div>
 
-          <div className="md:col-span-7 space-y-4">
+          <div className="md:col-span-7 space-y-3 sm:space-y-4">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#00529C] px-3.5 py-1 text-xs font-extrabold text-white shadow-sm">
               <Landmark className="h-3.5 w-3.5" />
               <span>BANK BCA (TRANSFER RESMI)</span>
