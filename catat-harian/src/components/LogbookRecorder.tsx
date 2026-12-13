@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowLeftRight,
   Banknote,
   Camera,
   Check,
@@ -7,7 +8,6 @@ import {
   Coffee,
   Minus,
   Plus,
-  QrCode,
   Search,
   Trash2,
   X,
@@ -35,7 +35,7 @@ export function LogbookRecorder({
   const [cart, setCart] = useState<LogCartItem[]>([]);
   const [customerName, setCustomerName] = useState('');
   const [note, setNote] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('qris');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('transfer');
   const [cashInput, setCashInput] = useState('');
   const [proofImageUrl, setProofImageUrl] = useState<string | undefined>(undefined);
   const [uploadingProof, setUploadingProof] = useState(false);
@@ -372,7 +372,7 @@ export function LogbookRecorder({
               />
             </div>
 
-            {/* Payment Method Toggle: QRIS vs TUNAI */}
+            {/* Payment Method Toggle: TRANSFER vs TUNAI */}
             <div className="space-y-2">
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#624D3C]">
                 Metode Pembayaran
@@ -380,15 +380,15 @@ export function LogbookRecorder({
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod('qris')}
+                  onClick={() => setPaymentMethod('transfer')}
                   className={`flex items-center justify-center gap-2 rounded-2xl border-2 py-2.5 text-xs font-extrabold transition ${
-                    paymentMethod === 'qris'
+                    paymentMethod === 'transfer'
                       ? 'border-[#D97724] bg-[#D97724]/12 text-[#B55B10]'
                       : 'border-[#8A5624]/16 bg-white text-[#624D3C]'
                   }`}
                 >
-                  <QrCode className="h-4 w-4" />
-                  <span>QRIS</span>
+                  <ArrowLeftRight className="h-4 w-4" />
+                  <span>TRANSFER</span>
                 </button>
                 <button
                   type="button"
@@ -460,7 +460,7 @@ export function LogbookRecorder({
             <div className="rounded-2xl border border-[#8A5624]/18 bg-[#FAF2E2]/55 p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-extrabold text-[#1D140E]">
-                  Foto Bukti Pembayaran ({paymentMethod === 'qris' ? 'QRIS' : 'Tunai'})
+                  Foto Bukti Pembayaran ({paymentMethod === 'transfer' ? 'Transfer' : 'Tunai'})
                 </span>
                 {proofImageUrl && (
                   <button

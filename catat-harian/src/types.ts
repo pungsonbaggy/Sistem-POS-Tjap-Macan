@@ -1,4 +1,4 @@
-export type PaymentMethod = 'cash' | 'qris';
+export type PaymentMethod = 'cash' | 'transfer' | 'qris';
 
 export interface Category {
   id: string;

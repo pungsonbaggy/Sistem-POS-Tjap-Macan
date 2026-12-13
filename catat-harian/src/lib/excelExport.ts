@@ -4,7 +4,7 @@ import { formatDateTimeID } from './helpers';
 
 /**
  * Generates a real Microsoft Excel (.xlsx) report with embedded payment proof
- * photos directly inside the "Bukti Pembayaran" column alongside QRIS/TUNAI status.
+ * photos directly inside the "Bukti Pembayaran" column alongside TRANSFER/TUNAI status.
  */
 export async function exportDailyLogsToExcel(
   logs: DailyLog[],
@@ -19,8 +19,8 @@ export async function exportDailyLogsToExcel(
   });
 
   const totalOmzet = logs.reduce((s, l) => s + l.total, 0);
-  const totalQris = logs
-    .filter((l) => l.paymentMethod === 'qris')
+  const totalTransfer = logs
+    .filter((l) => l.paymentMethod === 'transfer' || l.paymentMethod === 'qris')
     .reduce((s, l) => s + l.total, 0);
   const totalCash = logs
     .filter((l) => l.paymentMethod === 'cash')
@@ -51,7 +51,7 @@ export async function exportDailyLogsToExcel(
 
   sheet.mergeCells('A2:J2');
   const subCell = sheet.getCell('A2');
-  subCell.value = `Periode: ${label}   |   Jumlah Transaksi: ${logs.length}   |   QRIS: Rp ${totalQris.toLocaleString('id-ID')}   |   TUNAI: Rp ${totalCash.toLocaleString('id-ID')}   |   TOTAL: Rp ${totalOmzet.toLocaleString('id-ID')}`;
+  subCell.value = `Periode: ${label}   |   Jumlah Transaksi: ${logs.length}   |   TRANSFER: Rp ${totalTransfer.toLocaleString('id-ID')}   |   TUNAI: Rp ${totalCash.toLocaleString('id-ID')}   |   TOTAL: Rp ${totalOmzet.toLocaleString('id-ID')}`;
   subCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1D140E' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF2E2' } };
   subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -102,7 +102,7 @@ export async function exportDailyLogsToExcel(
       formatDateTimeID(log.createdAt),
       log.customerName || 'Pelanggan',
       itemText,
-      log.paymentMethod === 'qris' ? 'QRIS' : 'TUNAI',
+      log.paymentMethod === 'cash' ? 'TUNAI' : 'TRANSFER',
       log.total,
       log.amountPaid,
       log.changeAmount,
@@ -137,16 +137,17 @@ export async function exportDailyLogsToExcel(
       }
 
       if (colNumber === 5) {
+        const isCash = log.paymentMethod === 'cash';
         cell.font = {
           name: 'Calibri',
           size: 10,
           bold: true,
-          color: { argb: log.paymentMethod === 'qris' ? 'FFB55B10' : 'FF146C43' },
+          color: { argb: isCash ? 'FF146C43' : 'FFB55B10' },
         };
         cell.fill = {
           type: 'pattern',
           pattern: 'solid',
-          fgColor: { argb: log.paymentMethod === 'qris' ? 'FFFFF3E0' : 'FFE8F5E9' },
+          fgColor: { argb: isCash ? 'FFE8F5E9' : 'FFFFF3E0' },
         };
       }
     });

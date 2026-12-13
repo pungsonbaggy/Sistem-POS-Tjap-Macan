@@ -145,7 +145,7 @@ rules_version = '2';
 //      - note: string | null (optional, 0..300 chars)
 //      - items: list<CartItem> (required, 1..100 items)
 //      - total: number (required, 0..1000000000)
-//      - paymentMethod: string (required, 'cash' | 'qris')
+//      - paymentMethod: string (required, 'cash' | 'transfer' | 'qris')
 //      - amountPaid: number (required, 0..1000000000)
 //      - changeAmount: number (required, 0..1000000000)
 //      - proofImageUrl: string | null (optional, valid image ref, <= 400000 chars)
@@ -673,7 +673,7 @@ service cloud.firestore {
         isValidOptionalNullableString(data, 'note', 0, 300) &&
         isValidCartItemsList(data.items, 100) &&
         data.total is number && data.total >= 0 && data.total <= 1000000000 &&
-        data.paymentMethod is string && data.paymentMethod in ['cash', 'qris'] &&
+        data.paymentMethod is string && data.paymentMethod in ['cash', 'transfer', 'qris'] &&
         data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 1000000000 &&
         data.changeAmount is number && data.changeAmount >= 0 && data.changeAmount <= 1000000000 &&
         isValidOptionalImageRef(data, 'proofImageUrl') &&

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowLeftRight,
   Banknote,
   Calendar,
   Download,
   Image as ImageIcon,
-  QrCode,
   Trash2,
   X,
 } from 'lucide-react';
@@ -37,13 +37,13 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
 
   const summary = useMemo(() => {
     const total = filtered.reduce((s, l) => s + l.total, 0);
-    const qris = filtered
-      .filter((l) => l.paymentMethod === 'qris')
+    const transfer = filtered
+      .filter((l) => l.paymentMethod === 'transfer' || l.paymentMethod === 'qris')
       .reduce((s, l) => s + l.total, 0);
     const cash = filtered
       .filter((l) => l.paymentMethod === 'cash')
       .reduce((s, l) => s + l.total, 0);
-    return { total, qris, cash, count: filtered.length };
+    return { total, transfer, cash, count: filtered.length };
   }, [filtered]);
 
   const handleExportExcel = async () => {
@@ -110,7 +110,7 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
             className="rounded-full border border-[#8A5624]/20 bg-white px-3 py-1.5 text-xs font-extrabold text-[#1D140E]"
           >
             <option value="all">Semua Metode</option>
-            <option value="qris">QRIS Saja</option>
+            <option value="transfer">Transfer Saja</option>
             <option value="cash">Tunai Saja</option>
           </select>
         </div>
@@ -144,9 +144,9 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
           </p>
         </div>
         <div className="rounded-2xl border border-[#D97724]/25 bg-white p-4">
-          <p className="text-[11px] font-bold uppercase text-[#B55B10]">Total QRIS</p>
+          <p className="text-[11px] font-bold uppercase text-[#B55B10]">Total Transfer</p>
           <p className="mt-1 font-num text-xl sm:text-2xl font-extrabold text-[#D97724]">
-            {formatIDR(summary.qris)}
+            {formatIDR(summary.transfer)}
           </p>
         </div>
         <div className="rounded-2xl border border-emerald-200 bg-white p-4">
@@ -201,17 +201,17 @@ export function DailyRecapView({ logs, onDeleteLog }: DailyRecapViewProps) {
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
-                          log.paymentMethod === 'qris'
-                            ? 'bg-[#D97724]/15 text-[#B55B10]'
-                            : 'bg-emerald-100 text-emerald-800'
+                          log.paymentMethod === 'cash'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-[#D97724]/15 text-[#B55B10]'
                         }`}
                       >
-                        {log.paymentMethod === 'qris' ? (
-                          <QrCode className="h-3 w-3" />
-                        ) : (
+                        {log.paymentMethod === 'cash' ? (
                           <Banknote className="h-3 w-3" />
+                        ) : (
+                          <ArrowLeftRight className="h-3 w-3" />
                         )}
-                        {log.paymentMethod === 'qris' ? 'QRIS' : 'TUNAI'}
+                        {log.paymentMethod === 'cash' ? 'TUNAI' : 'TRANSFER'}
                       </span>
                       <span className="text-xs font-extrabold text-[#1D140E]">
                         {log.customerName || 'Pelanggan'}
